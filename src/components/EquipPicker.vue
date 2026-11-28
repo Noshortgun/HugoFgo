@@ -4,13 +4,17 @@ import type { EquipInfo } from '../equips';
 import { isCommonEquip, toggleCommonEquip } from '../preferences';
 import AppIcon from './AppIcon.vue';
 
-const props = defineProps<{ equips: EquipInfo[]; title?: string; allowClear?: boolean }>();
+const props = withDefaults(defineProps<{ equips: EquipInfo[]; title?: string; allowClear?: boolean; multiple?: boolean; selectedIds?: number[] }>(), {
+  multiple: false,
+  selectedIds: () => [],
+});
 const emit = defineEmits<{ close: []; select: [equip: EquipInfo]; clear: [] }>();
 const search = ref('');
 const tab = ref<'common' | 'all'>('common');
 const page = ref(1);
 const pageSize = 100;
 const commonCount = computed(() => props.equips.filter(isCommonEquip).length);
+const selected = computed(() => new Set(props.selectedIds));
 const filtered = computed(() => {
   const keyword = search.value.trim();
   return props.equips
@@ -30,12 +34,12 @@ watch(pageCount, () => { page.value = Math.min(page.value, pageCount.value); });
       <div class="equip-picker-tabs"><button :class="{ active: tab === 'common' }" @click="tab = 'common'">常用礼装 <span>{{ commonCount }}</span></button><button :class="{ active: tab === 'all' }" @click="tab = 'all'">全部礼装 <span>{{ props.equips.length }}</span></button></div>
       <label class="picker-search"><AppIcon name="search" :size="16" /><input v-model="search" placeholder="搜索当前分类的礼装名称或 ID" /></label>
       <div class="equip-picker-grid">
-        <article v-for="equip in visible" :key="equip.id" class="equip-picker-card">
+        <article v-for="equip in visible" :key="equip.id" class="equip-picker-card" :class="{ selected: props.multiple && selected.has(equip.id) }">
           <button class="equip-select" :title="equip.name" @click="emit('select', equip)">
             <img v-if="equip.icon" :src="equip.icon" :alt="equip.name" />
             <span v-else class="equip-icon-placeholder">{{ equip.name.slice(0, 1) }}</span>
             <strong>{{ equip.name }}</strong>
-            <small>{{ equip.rarity }}★ · ID {{ equip.id }}</small>
+            <small>{{ equip.rarity }}★ · ID {{ equip.id }}</small><strong v-if="props.multiple && selected.has(equip.id)" class="equip-selected-label">已选择</strong>
           </button>
           <button class="equip-common" :class="{ active: isCommonEquip(equip) }" :aria-label="isCommonEquip(equip) ? `取消常用${equip.name}` : `设为常用${equip.name}`" :title="isCommonEquip(equip) ? '取消常用' : '设为常用'" @click="toggleCommonEquip(equip)">{{ isCommonEquip(equip) ? '★' : '☆' }}</button>
         </article>

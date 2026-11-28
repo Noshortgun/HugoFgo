@@ -255,7 +255,7 @@ clearedMember.ceId = 999;
 const clearedMembers = sparseApplied.members.map((member) => ({ ...member }));
 const previousEmptyId = clearedMembers[4].memberInstanceId;
 clearedMembers[4] = clearedMember;
-const clearedPlan = jobModule.remapPlanMember(sparsePlan, previousEmptyId, clearedMember.memberInstanceId);
+const clearedPlan = jobModule.removePlanMember(sparsePlan, previousEmptyId);
 const clearedSaved = jobModule.buildJobFile({
   members: clearedMembers,
   mystic: jobModule.mysticCodes[0],
@@ -265,8 +265,10 @@ const clearedSaved = jobModule.buildJobFile({
   name: sparseJob.name,
   base: sparseJob,
 });
-assert.deepEqual(clearedSaved.waves[0].turns[0].actions, [sparseAction, sparseSwap],
-  '清空从者后，旧动作必须改挂到新的空槽运行态而不是丢失槽位');
+assert.deepEqual(clearedSaved.waves[0].turns[0].actions, [],
+  '主动清空从者必须删除其技能、目标、换人等全部关联动作');
+assert.deepEqual(clearedSaved.waves[0].turns[0].npPositions, undefined,
+  '主动清空从者必须删除其宝具卡序');
 assert.equal(clearedSaved.formation[4].support, undefined, '即使运行态残留，普通空槽导出也必须清除助战字段');
 assert.equal(clearedSaved.formation[4].ceId, undefined, '即使运行态残留，普通空槽导出也必须清除礼装字段');
 
@@ -318,6 +320,66 @@ const anyReSaved = jobModule.buildJobFile({
   base: anySaved,
 });
 assert.deepEqual(anyReSaved.formation[4], anySaved.formation[4], '任意助战保存、导入、再次导出后语义不变');
+
+const grandRoundtrip = structuredClone(job);
+grandRoundtrip.formation[0] = {
+  ...grandRoundtrip.formation[0],
+  support: true,
+  supportRequired: true,
+  grandRequired: true,
+  grandCe: { top: ['自由礼装一', '自由礼装二'], middle: '牵绊礼装', bottom: ['增加系礼装'] },
+  grandCeIds: { top: [9403520, 9400480], middle: 9300010, bottom: [9409999] },
+  grandBondEffect: 'original',
+};
+let grandNextId = 400;
+const grandApplied = jobModule.applyFormation(grandRoundtrip, jobModule.team.map((member) => ({ ...member })), jobModule.team,
+  () => `grand-member-${grandNextId++}`);
+const grandSnapshot = jobModule.jobToSnapshot(grandRoundtrip, grandApplied.members, jobModule.mysticCodes[0]).snapshot;
+const grandSaved = jobModule.buildJobFile({ members: grandApplied.members, mystic: jobModule.mysticCodes[0], fallback: grandRoundtrip.strategy,
+  fallbackByWave: { 1: null, 2: null, 3: null }, snapshot: grandSnapshot, name: grandRoundtrip.name, base: grandRoundtrip });
+assert.deepEqual(grandSaved.formation[0].grandCeIds.top, [9403520, 9400480], '冠位槽位 1 多选必须原样保存');
+assert.deepEqual(grandSaved.formation[0].grandCeIds.bottom, [9409999], '冠位槽位 3 多选必须原样保存');
+assert.equal(grandSaved.formation[0].grandBondEffect, 'original', '牵绊原本效果必须独立保存');
+assert.equal(grandSaved.formation[0].grandCeIds.middle, 9300010, '旧牵绊礼装身份条件必须保留且不被猜测为效果模式');
+
+const legacyGrand = structuredClone(grandRoundtrip);
+delete legacyGrand.formation[0].grandBondEffect;
+legacyGrand.formation[0].grandCeIds.top = 9403520;
+legacyGrand.formation[0].grandCe.top = '自由礼装一';
+const legacyApplied = jobModule.applyFormation(legacyGrand, jobModule.team.map((member) => ({ ...member })), jobModule.team,
+  () => `legacy-grand-${grandNextId++}`);
+assert.deepEqual(legacyApplied.members[0].grandCeTop.map((equip) => equip.id), [9403520], '旧单值必须归一为单元素候选集');
+assert.equal(legacyApplied.members[0].grandBondEffect, undefined, '旧牵绊礼装 ID 不得被猜测为原本效果或 NP50%');
+
+const movedSpecified = jobModule.moveSupportMarker(sparseApplied.members, 0, 2);
+assert.equal(movedSpecified[0].support, false, '指定助战标记移走后，原从者必须保留并变成自有从者');
+assert.equal(movedSpecified[0].ceId, undefined, '助战筛选条件必须随标记离开原槽');
+assert.equal(movedSpecified[2].support, true, '目标从者必须成为助战');
+assert.equal(movedSpecified[2].supportRequired, true, '指定助战移到从者卡后必须保持指定身份');
+assert.equal(movedSpecified[2].name, '奥伯龙', '助战标记拖动不得交换双方从者');
+assert.equal(movedSpecified[2].ceId, 9403520, '助战礼装条件必须随标记移动');
+assert.equal(movedSpecified[2].memberInstanceId, sparseApplied.members[2].memberInstanceId,
+  '助战标记拖动必须保留目标从者标识，使操作序列仍归属原从者');
+
+const movedToEmpty = jobModule.moveSupportMarker(sparseApplied.members, 0, 4);
+assert.equal(movedToEmpty[0].support, false, '指定助战移到空槽后原从者仍保留为自有从者');
+assert.equal(movedToEmpty[4].support, true, '空槽必须接收唯一助战标记');
+assert.equal(movedToEmpty[4].supportRequired, false, '指定助战移到空槽后必须变成任意助战');
+assert.equal(movedToEmpty[4].ceId, 9403520, '任意助战仍保留移动过来的礼装条件');
+
+const anySource = jobModule.emptyServant(true);
+anySource.ce = '午茶';
+anySource.ceId = 9403520;
+const anyMoveMembers = sparseApplied.members.map((member, index) => index === 0 || index === 4
+  ? (index === 4 ? anySource : { ...member, support: false, supportRequired: false })
+  : { ...member });
+const movedAnyToServant = jobModule.moveSupportMarker(anyMoveMembers, 4, 2);
+assert.equal(movedAnyToServant[2].supportRequired, true, '任意助战移到从者卡后必须变成该从者的指定助战');
+assert.equal(movedAnyToServant[4].support, false, '任意助战移到从者卡后原槽必须变成普通空槽');
+assert.equal(movedAnyToServant[4].ceId, undefined, '原空槽不得残留礼装条件');
+const movedAnyToEmpty = jobModule.moveSupportMarker(anyMoveMembers, 4, 5);
+assert.equal(movedAnyToEmpty[5].supportRequired, false, '任意助战在空槽之间移动必须保持任意语义');
+assert.equal(movedAnyToEmpty[5].ceId, 9403520, '任意助战移动必须保留礼装条件');
 
 const multiSupportJob = structuredClone(job);
 multiSupportJob.formation = [

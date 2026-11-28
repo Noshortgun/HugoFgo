@@ -1196,3 +1196,49 @@ svg { flex: 0 0 auto; }
   .apple-selector > .apple-picker { width: 340px; max-width: calc(100vw - 32px); }
   .apple-priority-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Formation workspace interactions */
+.formation-screen { display: flex; flex-direction: column; overflow: auto; }
+.formation-area, .mission-control-bar { flex-shrink: 0; }
+.game-member { cursor: default; }
+.member-drag-handle { display: inline-flex; align-items: center; gap: 3px; position: absolute; z-index: 6; top: 7px; left: 39px; min-height: 24px; padding: 3px 6px; border: 1px solid rgba(255,255,255,.42); border-radius: 4px; color: #dce9ec; background: rgba(27,43,53,.72); cursor: grab; font-size: 8px; }
+.member-drag-handle:active { cursor: grabbing; }
+.game-support-badge { z-index: 6; cursor: grab; }
+.game-member.support .game-support-badge { right: 37px; }
+.formation-clear-button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid rgba(255,255,255,.3); border-radius: 5px; color: #f1d7d5; background: rgba(91,45,47,.55); font-size: 10px; }
+.formation-library-button { min-height: 36px; gap: 7px; padding: 0 13px; border-radius: 6px; font-size: 11px; }
+.formation-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; position: relative; z-index: 3; margin-top: auto; padding: 14px 28px 24px; }
+.formation-bottom .master-zone { position: static; left: auto; bottom: auto; height: auto; transform: none; }
+.formation-bottom .start-zone { position: relative; right: auto; bottom: auto; flex: 0 0 170px; margin-right: 52px; }
+.device-quick-backdrop { position: fixed; inset: 0; z-index: 70; background: transparent; }
+.device-quick-panel { width: 350px; position: absolute; top: 58px; right: 18px; padding: 14px; border: 1px solid #d5e1e5; border-radius: 9px; color: #304c5b; background: #f7fafb; box-shadow: 0 16px 45px rgba(11,30,40,.28); }
+.device-quick-panel > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.device-quick-panel > header strong, .device-quick-panel > header small { display: block; }
+.device-quick-panel > header small { margin-top: 4px; color: #81959f; font-size: 9px; }
+.device-quick-panel > header button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 4px; color: #718894; background: transparent; }
+.device-quick-detect { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; margin-top: 13px; padding: 0 12px; border: 1px solid #327886; border-radius: 5px; color: #fff; background: #327886; font-size: 10px; }
+.device-quick-message, .device-quick-error { margin-top: 10px; color: #728892; font-size: 10px; }
+.device-quick-error { color: #a15252; }
+.device-quick-list { max-height: 260px; overflow-y: auto; display: grid; gap: 6px; margin-top: 10px; }
+.device-quick-list > button { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 7px 9px; border: 1px solid #dce5e8; border-radius: 6px; color: #365362; background: #fff; text-align: left; }
+.device-quick-list > button.selected { border-color: #579b8a; background: #edf7f3; }
+.device-quick-list > button > span:nth-child(2) { flex: 1; }
+.device-quick-list strong, .device-quick-list small { display: block; }
+.device-quick-list small { margin-top: 3px; color: #81959f; font-size: 9px; }
+@media (max-width: 1050px) {
+  .formation-bottom { padding-right: 18px; }
+  .formation-bottom .start-zone { margin-right: 10px; }
+  .member-drag-handle span { display: none; }
+}
+
+.grand-ce-choice { min-width: 0; }
+.grand-ce-choice strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.grand-bond-row { grid-template-columns: 1fr auto; }
+.grand-bond-options { display: flex; gap: 5px; }
+.grand-bond-options button { min-height: 36px; padding: 0 12px; border: 1px solid #d6e2e6; border-radius: 5px; color: #617b88; background: #fff; font-size: 10px; }
+.grand-bond-options button.active { color: #fff; border-color: #327886; background: #327886; }
+.grand-legacy-bond { margin-top: 10px; padding: 9px 11px; border-radius: 5px; color: #745f35; background: #fff5df; font-size: 10px; }
+.equip-picker-card.selected { border-color: #327886; box-shadow: inset 0 0 0 1px #327886; }
+.equip-selected-label { color: #327886; font-size: 9px; }
+
+.member-drag-handle, .game-support-badge { touch-action: none; user-select: none; }

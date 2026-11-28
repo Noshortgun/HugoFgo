@@ -54,22 +54,23 @@
         "grandRequired": { "type": "boolean" },
         "ce": { "type": "string" },
         "ceId": { "type": "integer" },
+        "grandBondEffect": { "enum": ["original", "np50"] },
         "grandCe": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "top": { "type": ["string", "null"] },
+            "top": { "anyOf": [{ "type": ["string", "null"] }, { "type": "array", "items": { "type": ["string", "null"] } }] },
             "middle": { "type": ["string", "null"] },
-            "bottom": { "type": ["string", "null"] }
+            "bottom": { "anyOf": [{ "type": ["string", "null"] }, { "type": "array", "items": { "type": ["string", "null"] } }] }
           }
         },
         "grandCeIds": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "top": { "type": ["integer", "null"] },
+            "top": { "anyOf": [{ "type": ["integer", "null"] }, { "type": "array", "items": { "type": ["integer", "null"] } }] },
             "middle": { "type": ["integer", "null"] },
-            "bottom": { "type": ["integer", "null"] }
+            "bottom": { "anyOf": [{ "type": ["integer", "null"] }, { "type": "array", "items": { "type": ["integer", "null"] } }] }
           }
         }
       }

@@ -152,6 +152,19 @@ class ExecutorReplayTest(unittest.TestCase):
                                             if event.type == 'action'])
                 self.assertEqual('unknown_timeout', report.result.reason)
 
+    def test_grand_support_replays_real_three_slot_rows(self) -> None:
+        for name, expected, reason in (
+            ('grand-original-three-slot-match', ['助战卡片第1行'], 'unknown_timeout'),
+            ('grand-np50-three-slot-match', ['助战卡片第2行'], 'unknown_timeout'),
+            ('non-grand-requirement-accepts-grand-top-slot', ['助战卡片第1行'], 'unknown_timeout'),
+            ('grand-layout-persistently-unreadable', ['助战列表向下'], 'support_grand_unreadable'),
+        ):
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as directory:
+                report = run_case(get_case(name), Path(directory))
+                controls = [event.data['control'] for event in report.events.events if event.type == 'action']
+                self.assertEqual(reason, report.result.reason)
+                self.assertEqual(expected, controls)
+
     def test_class_info_is_closed_before_support_selection(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             report = run_case(get_case('class-info-recovery'), Path(directory))

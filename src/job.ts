@@ -1,5 +1,6 @@
 import type {
   FallbackStrategy,
+  GrandCeSelection,
   HugoFgoJob,
   JobAction,
   JobFormationSlot,
@@ -141,17 +142,18 @@ function toJobAction(members: Servant[], action: PlanAction): JobAction {
 }
 
 function grandCeFields(member: Servant, entry: JobFormationSlot): void {
-  if (!member.grandCeTop && !member.grandCeMiddle && !member.grandCeBottom) return;
+  if (!member.grandCeTop?.length && !member.grandCeMiddle && !member.grandCeBottom?.length && !member.grandBondEffect) return;
   entry.grandCe = {
-    top: member.grandCeTop?.name ?? null,
+    top: (member.grandCeTop ?? []).map((equip) => equip.name),
     middle: member.grandCeMiddle?.name ?? null,
-    bottom: member.grandCeBottom?.name ?? null,
+    bottom: (member.grandCeBottom ?? []).map((equip) => equip.name),
   };
   entry.grandCeIds = {
-    top: member.grandCeTop?.id ?? null,
+    top: (member.grandCeTop ?? []).map((equip) => equip.id ?? null),
     middle: member.grandCeMiddle?.id ?? null,
-    bottom: member.grandCeBottom?.id ?? null,
+    bottom: (member.grandCeBottom ?? []).map((equip) => equip.id ?? null),
   };
+  if (member.grandBondEffect) entry.grandBondEffect = member.grandBondEffect;
 }
 
 function toJobFormation(members: Servant[]): JobFormationSlot[] {
@@ -180,6 +182,23 @@ function toJobFormation(members: Servant[]): JobFormationSlot[] {
   });
 }
 
+export function removePlanMember(snapshot: PlanSnapshot, memberId: string): PlanSnapshot {
+  const removed = JSON.parse(JSON.stringify(snapshot)) as PlanSnapshot;
+  Object.entries(removed.actionsBySlot).forEach(([key, actions]) => {
+    removed.actionsBySlot[key] = actions.filter((action) => ![
+      action.memberInstanceId,
+      action.playerTarget,
+      action.swapOutMemberInstanceId,
+      action.swapInMemberInstanceId,
+    ].includes(memberId));
+  });
+  Object.entries(removed.npPositionsBySlot).forEach(([key, positions]) => {
+    delete positions[memberId];
+    if (!Object.keys(positions).length) delete removed.npPositionsBySlot[key];
+  });
+  return removed;
+}
+
 export function remapPlanMember(snapshot: PlanSnapshot, previousId: string, nextId: string): PlanSnapshot {
   const remapped = JSON.parse(JSON.stringify(snapshot)) as PlanSnapshot;
   Object.values(remapped.actionsBySlot).forEach((actions) => actions.forEach((action) => {
@@ -197,6 +216,45 @@ export function remapPlanMember(snapshot: PlanSnapshot, previousId: string, next
   return remapped;
 }
 
+export function moveSupportMarker(members: Servant[], source: number, target: number): Servant[] {
+  const origin = members[source];
+  if (source === target || !origin?.support || !members[target]) return members.map((member) => ({ ...member }));
+  const destination = members[target];
+  const next = members.map((member) => ({ ...member }));
+  const supportFields = {
+    ce: origin.ce,
+    ceImage: origin.ceImage,
+    ceId: origin.ceId,
+    grandRequired: origin.grandRequired ?? false,
+    grandCeTop: (origin.grandCeTop ?? []).map((equip) => ({ ...equip })),
+    grandCeMiddle: origin.grandCeMiddle ? { ...origin.grandCeMiddle } : null,
+    grandCeBottom: (origin.grandCeBottom ?? []).map((equip) => ({ ...equip })),
+    grandBondEffect: origin.grandBondEffect,
+  };
+  const cleared = {
+    support: false,
+    supportRequired: false,
+    ce: '',
+    ceImage: '',
+    ceId: undefined,
+    grandRequired: false,
+    grandCeTop: [],
+    grandCeMiddle: null,
+    grandCeBottom: [],
+    grandBondEffect: undefined,
+  };
+  next[source] = origin.supportRequired && !origin.empty
+    ? { ...origin, ...cleared }
+    : { ...emptyServant(), memberInstanceId: origin.memberInstanceId };
+  next[target] = {
+    ...destination,
+    ...supportFields,
+    support: true,
+    supportRequired: !destination.empty && Boolean(destination.name.trim()),
+  };
+  return next;
+}
+
 /** 任意助战保留独立礼装条件，但不保存任何从者身份字段。 */
 export function normalizeSupportMember(member: Servant): Servant {
   if (!member.support) return { ...member, supportRequired: false };
@@ -210,9 +268,10 @@ export function normalizeSupportMember(member: Servant): Servant {
     ce: member.ce ?? '',
     ceImage: member.ceImage ?? '',
     ceId: member.ceId,
-    grandCeTop: member.grandCeTop ?? null,
-    grandCeMiddle: member.grandCeMiddle ?? null,
-    grandCeBottom: member.grandCeBottom ?? null,
+    grandCeTop: (member.grandCeTop ?? []).map((equip) => ({ ...equip })),
+    grandCeMiddle: member.grandCeMiddle ? { ...member.grandCeMiddle } : null,
+    grandCeBottom: (member.grandCeBottom ?? []).map((equip) => ({ ...equip })),
+    grandBondEffect: member.grandBondEffect,
   };
 }
 
@@ -406,10 +465,30 @@ export function applyFormation(
 ): { members: Servant[]; warnings: string[] } {
   const members = Array.from({ length: Math.max(6, current.length) }, () => emptyServant());
   const warnings: string[] = [];
-  const grandSlot = (id?: number | null, name?: string | null) => {
-    const equip = resolveEquip(equips, id ?? undefined, name ?? undefined);
-    if (!equip && !name) return null;
-    return { name: equip?.name ?? name ?? '', image: equip?.icon ?? '', id: equip?.id };
+  const grandSlots = (
+    ids?: number | null | (number | null)[],
+    names?: string | null | (string | null)[],
+  ): GrandCeSelection[] => {
+    const idList = Array.isArray(ids) ? ids : [ids];
+    const nameList = Array.isArray(names) ? names : [names];
+    const seen = new Set<string>();
+    const selections: GrandCeSelection[] = [];
+    for (let index = 0; index < Math.max(idList.length, nameList.length); index++) {
+      const id = idList[index] ?? null;
+      const name = nameList[index] ?? null;
+      const equip = resolveEquip(equips, id ?? undefined, name ?? undefined);
+      if (id === null && !name) continue;
+      const selection: GrandCeSelection = {
+        name: equip?.name ?? name ?? '',
+        image: equip?.icon ?? '',
+        ...(equip?.id ?? id ? { id: equip?.id ?? id ?? undefined } : {}),
+      };
+      const key = selection.id !== undefined ? `id:${selection.id}` : `name:${selection.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      selections.push(selection);
+    }
+    return selections;
   };
   job.formation.forEach((entry) => {
     if (!Number.isInteger(entry.slot) || entry.slot < 0 || entry.slot >= members.length) return;
@@ -483,10 +562,11 @@ export function applyFormation(
     member.ce = equip?.name ?? entry.ce ?? '';
     member.ceImage = equip?.icon ?? '';
     member.ceId = equip?.id ?? entry.ceId;
-    if (entry.grandCe || entry.grandCeIds) {
-      member.grandCeTop = grandSlot(entry.grandCeIds?.top, entry.grandCe?.top);
-      member.grandCeMiddle = grandSlot(entry.grandCeIds?.middle, entry.grandCe?.middle);
-      member.grandCeBottom = grandSlot(entry.grandCeIds?.bottom, entry.grandCe?.bottom);
+    if (entry.grandCe || entry.grandCeIds || entry.grandBondEffect) {
+      member.grandCeTop = grandSlots(entry.grandCeIds?.top, entry.grandCe?.top);
+      member.grandCeMiddle = grandSlots(entry.grandCeIds?.middle, entry.grandCe?.middle)[0] ?? null;
+      member.grandCeBottom = grandSlots(entry.grandCeIds?.bottom, entry.grandCe?.bottom);
+      member.grandBondEffect = entry.grandBondEffect;
     }
   });
   job.waves.forEach((wave) => wave.turns.forEach((turn) => turn.actions.forEach((action) => {

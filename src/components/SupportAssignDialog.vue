@@ -19,7 +19,7 @@ const canConfirm = computed(() => choice.value !== null);
 const candidateSet = computed(() => new Set(props.candidates));
 
 function selectable(index: number) {
-  return candidateSet.value.has(index) || (!props.required && props.members[index]?.empty);
+  return candidateSet.value.has(index);
 }
 function pick(index: number) {
   if (!selectable(index)) return;
@@ -27,7 +27,7 @@ function pick(index: number) {
 }
 function confirm() {
   if (choice.value === null) return;
-  emit('confirm', props.members[choice.value]?.empty ? null : choice.value);
+  emit('confirm', choice.value);
 }
 </script>
 
@@ -42,7 +42,7 @@ function confirm() {
         <p v-if="props.required" class="support-assign-note warning">
           作业中有重复从者<span v-for="name in props.duplicateNames" :key="name" class="duplicate-name">{{ name }}</span>。自己的队伍不能放两名相同从者，所以其中一位必然是助战，请从这两名中选择。
         </p>
-        <p v-else class="support-assign-note">游戏内每个队伍都需要 1 名助战。请选择作业中哪一位是助战；也可以选择空位，表示不指定助战。<template v-if="props.importing">确认后才会正式导入作业，取消不会改动当前编队。</template></p>
+        <p v-else class="support-assign-note">游戏内每个编队都需要 1 名助战。请选择作业中哪一位是助战；编队必须始终保留一个助战槽。<template v-if="props.importing">确认后才会正式导入作业，取消不会改动当前编队。</template></p>
         <p v-if="props.jobName" class="support-assign-job">当前作业：{{ props.jobName }}</p>
         <div class="support-assign-grid">
           <button

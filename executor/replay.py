@@ -148,6 +148,19 @@ def replay_plan() -> ExecutionPlan:
                          waves=(WavePlan(number=1, target=1, turns=(turn,)),), formation=formation)
 
 
+def grand_support_plan(effect: str = 'original', *, required: bool = True) -> ExecutionPlan:
+    plan = replay_plan()
+    support = replace(
+        plan.formation[0], name='尤瑞艾莉', svt_id=201200, role='Archer',
+        grand_required=required, grand_bond_effect=effect if required else None,
+        ce='黑之圣杯' if not required else None,
+        ce_id=9400480 if not required else None,
+        grand_ce={'top': [None, '黑之圣杯'], 'middle': '黄金之翼', 'bottom': [None, '白色恶魔']},
+        grand_ce_ids={'top': [1, 9400480], 'middle': 9300890, 'bottom': [2, 9408800]},
+    )
+    return replace(plan, formation=(support, *plan.formation[1:]))
+
+
 def support_scroll_plan() -> ExecutionPlan:
     plan = replay_plan()
     support = replace(plan.formation[0], name='光之高扬斯卡娅', svt_id=604200, role='Assassin',
@@ -770,6 +783,73 @@ CASES = (
         reason='unknown_timeout',
         states=('support', 'unknown'),
         event_types=('action', 'action', 'warning', 'failed'),
+        completed_runs=0,
+    ),
+    ReplayCase(
+        name='grand-original-three-slot-match',
+        frames=(
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+        ),
+        times=(0.0, 0.5, 1.0, 31.0),
+        actions=('助战卡片第1行',),
+        status=RunStatus.STOPPED,
+        reason='unknown_timeout',
+        states=('support', 'unknown'),
+        event_types=('action', 'failed'),
+        plan_factory=lambda: grand_support_plan('original'),
+        completed_runs=0,
+    ),
+    ReplayCase(
+        name='grand-np50-three-slot-match',
+        frames=(
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+        ),
+        times=(0.0, 0.5, 1.0, 31.0),
+        actions=('助战卡片第2行',),
+        status=RunStatus.STOPPED,
+        reason='unknown_timeout',
+        states=('support', 'unknown'),
+        event_types=('action', 'failed'),
+        plan_factory=lambda: grand_support_plan('np50'),
+        completed_runs=0,
+    ),
+    ReplayCase(
+        name='non-grand-requirement-accepts-grand-top-slot',
+        frames=(
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-20/key/163-grand-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+            'captures/2026-11-21/key/repeat-over-support.png',
+        ),
+        times=(0.0, 0.5, 1.0, 31.0),
+        actions=('助战卡片第1行',),
+        status=RunStatus.STOPPED,
+        reason='unknown_timeout',
+        states=('support', 'unknown'),
+        event_types=('action', 'failed'),
+        plan_factory=lambda: grand_support_plan(required=False),
+        completed_runs=0,
+    ),
+    ReplayCase(
+        name='grand-layout-persistently-unreadable',
+        frames=(
+            'captures/2026-11-20/key/164-current.png',
+            'captures/2026-11-20/key/164-current.png',
+            'captures/2026-11-20/key/164-current.png',
+        ),
+        times=(0.0, 0.5, 30.5),
+        actions=('助战列表向下',),
+        status=RunStatus.STOPPED,
+        reason='support_grand_unreadable',
+        states=('support',),
+        event_types=('action', 'failed'),
+        plan_factory=lambda: grand_support_plan('original'),
         completed_runs=0,
     ),
     ReplayCase(

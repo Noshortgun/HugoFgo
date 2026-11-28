@@ -72,6 +72,7 @@ class FormationSlotPlan:
     ce_id: int | None = None
     grand_ce: dict[str, Any] | None = None
     grand_ce_ids: dict[str, Any] | None = None
+    grand_bond_effect: str | None = None
 
     @property
     def identity_required(self) -> bool:

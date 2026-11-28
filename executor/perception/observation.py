@@ -104,9 +104,11 @@ class SupportCandidate:
     role: str | None = None
     ce: str | None = None
     ce_id: int | None = None
-    grand: bool = False
+    grand: bool | None = False
     grand_ce: dict[str, object] | None = None
     grand_ce_ids: dict[str, object] | None = None
+    grand_bond_effect: str | None = None
+    readable: bool = True
 
 
 @dataclass(frozen=True)

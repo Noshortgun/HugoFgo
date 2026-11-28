@@ -75,6 +75,62 @@ class CompileJobTest(unittest.TestCase):
         self.assertFalse(support.grand_required)
         self.assertEqual(('迦勒底午茶时光', 9403520), (support.ce, support.ce_id))
 
+    def test_grand_multi_slot_and_bond_effect_compile(self):
+        job = self.valid_job()
+        support = job['formation'][0]
+        support.update({
+            'support': True, 'grandRequired': True, 'ceId': 9403520, 'ce': '午茶',
+            'grandCeIds': {'top': [9403520, 9400480], 'middle': 9300010, 'bottom': [9410000]},
+            'grandCe': {'top': ['午茶', '午餐'], 'middle': '牵绊', 'bottom': ['增加系']},
+            'grandBondEffect': 'np50',
+        })
+
+        result = compile_job(json.dumps(job, ensure_ascii=False))
+
+        self.assertEqual([], result.diagnostics)
+        compiled = result.plan.formation[support['slot']]
+        self.assertEqual([9403520, 9400480], compiled.grand_ce_ids['top'])
+        self.assertEqual('np50', compiled.grand_bond_effect)
+
+    def test_conflicting_legacy_and_grand_top_ce_is_diagnosed(self):
+        job = self.valid_job()
+        support = job['formation'][0]
+        support.update({
+            'support': True, 'grandRequired': True, 'ceId': 9403520,
+            'grandCeIds': {'top': [9400480]},
+        })
+
+        result = compile_job(json.dumps(job, ensure_ascii=False))
+
+        self.assertIsNone(result.plan)
+        self.assertIn('$.formation[0].ceId', [diagnostic.path for diagnostic in result.diagnostics])
+
+    def test_cross_representation_grand_ce_conflict_is_diagnosed(self):
+        job = self.valid_job()
+        support = job['formation'][0]
+        support.update({
+            'support': True, 'grandRequired': True, 'ceId': 9403520,
+            'grandCe': {'top': ['黑之圣杯']},
+        })
+
+        result = compile_job(json.dumps(job, ensure_ascii=False))
+
+        self.assertIsNone(result.plan)
+        self.assertIn('$.formation[0].ceId', [diagnostic.path for diagnostic in result.diagnostics])
+
+    def test_cross_representation_equivalent_grand_ce_is_accepted(self):
+        job = self.valid_job()
+        support = job['formation'][0]
+        support.update({
+            'support': True, 'grandRequired': True, 'ceId': 9403520,
+            'grandCe': {'top': ['迦勒底午茶时光']},
+        })
+
+        result = compile_job(json.dumps(job, ensure_ascii=False))
+
+        self.assertEqual([], result.diagnostics)
+        self.assertIsNotNone(result.plan)
+
     def test_multi_turn_fixture_preserves_actions_and_card_order(self):
         text = (ROOT / 'executor/domain/fixtures/valid-multi-turn.json').read_text(encoding='utf-8')
 

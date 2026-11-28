@@ -44,9 +44,11 @@ class IdentityMatcher:
         self._equips = self._metadata('equips-by-id.json')
         self._face_templates: list[IdentityTemplate] | None = None
         self._ce_templates: list[IdentityTemplate] | None = None
+        self._ce_features: dict[int, tuple] = {}
         self._command_templates: list[CommandTemplate] | None = None
         self._orb_command_templates: list[CommandTemplate] | None = None
         self._support_tag: np.ndarray | None = None
+        self._grand_marker: np.ndarray | None = None
         self._formation_slots: dict[tuple[int, bool], int] = {}
         self._specified_slots: frozenset[int] | None = None
         self._has_empty_slots = False
@@ -76,12 +78,30 @@ class IdentityMatcher:
         self._support_slot = next((member.slot for member in formation if member.support), 0)
         self._required_face_ids = frozenset(member.svt_id for member in formation
                                             if member.svt_id is not None)
-        self._required_ce_ids = frozenset(member.ce_id for member in support
-                                          if member.ce_id is not None)
+        required_ce_ids: set[int] = set()
+        required_ce_names: set[str] = set()
+        for member in support:
+            if member.ce_id is not None:
+                required_ce_ids.add(member.ce_id)
+            if member.ce:
+                required_ce_names.add(member.ce)
+            for values in (member.grand_ce_ids or {}).values():
+                for value in values if isinstance(values, (list, tuple)) else (values,):
+                    if isinstance(value, int):
+                        required_ce_ids.add(value)
+            for values in (member.grand_ce or {}).values():
+                for value in values if isinstance(values, (list, tuple)) else (values,):
+                    if isinstance(value, str) and value:
+                        required_ce_names.add(value)
+        for entity_id, info in self._equips.items():
+            if info.get('name') in required_ce_names:
+                required_ce_ids.add(entity_id)
+        self._required_ce_ids = frozenset(required_ce_ids)
         self._required_command_ids = frozenset(member.svt_id for member in formation
                                                if member.svt_id is not None)
         self._face_templates = None
         self._ce_templates = None
+        self._ce_features = {}
         self._command_templates = None
         self._orb_command_templates = None
 
@@ -151,6 +171,99 @@ class IdentityMatcher:
             return None
         return ranked[0]
 
+    def _support_grand(self, gray: np.ndarray, row: tuple[int, int, int, int], face_y: int) -> bool | None:
+        if self._grand_marker is None:
+            self._grand_marker = self._read(cn.TEMPLATE_DIR / 'identities' / 'grand-marker.png')
+        marker = self._grand_marker
+        if marker is None:
+            return None
+        query = gray[max(0, face_y - 30):min(row[3], face_y + 125), 40:90]
+        if query.shape[0] < marker.shape[0] or query.shape[1] < marker.shape[1]:
+            return None
+        result = cv2.matchTemplate(query, marker, cv2.TM_CCOEFF_NORMED)
+        score = float(np.nan_to_num(result.max(), nan=0.0))
+        if score >= cn.SUPPORT_GRAND_MARKER_THRESHOLD:
+            return True
+        if row[1] <= cn.SUPPORT_ROW_REGION[1] or row[3] - row[1] < 130:
+            return None
+        return False
+
+    def _match_grand_ce(self, query: np.ndarray) -> tuple[int, float] | None:
+        best: dict[int, float] = {}
+        for template in self._ce_templates or ():
+            patch = cv2.resize(template.patch, (query.shape[1], query.shape[0]))
+            result = cv2.matchTemplate(query, patch, cv2.TM_CCOEFF_NORMED)
+            score = float(np.nan_to_num(result.max(), nan=0.0))
+            best[template.entity_id] = max(score, best.get(template.entity_id, -1.0))
+        ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
+        if len(ranked) >= 2 and ranked[0][1] >= cn.SUPPORT_GRAND_CE_THRESHOLD \
+                and ranked[0][1] - ranked[1][1] >= cn.SUPPORT_GRAND_CE_MARGIN:
+            return ranked[0]
+
+        keypoints, descriptors = self._sift.detectAndCompute(query, None)
+        if descriptors is None:
+            return None
+        feature_scores: dict[int, int] = {}
+        for template in self._ce_templates or ():
+            features = self._ce_features.get(template.entity_id)
+            if features is None:
+                features = self._sift.detectAndCompute(template.patch, None)
+                self._ce_features[template.entity_id] = features
+            template_descriptors = features[1]
+            if template_descriptors is None:
+                continue
+            pairs = self._feature_matcher.knnMatch(descriptors, template_descriptors, k=2)
+            good = [pair[0] for pair in pairs if len(pair) == 2
+                    and pair[0].distance < 0.75 * pair[1].distance]
+            feature_scores[template.entity_id] = len(good)
+        feature_ranked = sorted(feature_scores.items(), key=lambda item: item[1], reverse=True)
+        if not feature_ranked or feature_ranked[0][1] < 6:
+            return None
+        second = feature_ranked[1][1] if len(feature_ranked) > 1 else 0
+        if feature_ranked[0][1] - second < 2:
+            return None
+        return feature_ranked[0][0], float(feature_ranked[0][1])
+
+    def _grand_ces(self, image: np.ndarray, gray: np.ndarray, row: tuple[int, int, int, int], face_y: int) -> tuple[dict, dict, str | None]:
+        names = {'top': None, 'middle': None, 'bottom': None}
+        ids = {'top': None, 'middle': None, 'bottom': None}
+        ce_base_y = face_y + 55 if row[3] >= cn.BASE_SIZE[1] and row[3] - row[1] < 170 else face_y
+        crops = []
+        for offset in cn.SUPPORT_GRAND_CE_Y_OFFSETS:
+            y = ce_base_y + offset
+            crops.append(gray[max(0, y):min(gray.shape[0], y + cn.SUPPORT_GRAND_CE_HEIGHT),
+                              cn.SUPPORT_GRAND_CE_X:cn.SUPPORT_GRAND_CE_X + cn.SUPPORT_CE_SIZE[0]])
+        matches = [self._match_grand_ce(crop) if crop.size else None for crop in crops]
+        middle_y = ce_base_y + cn.SUPPORT_GRAND_CE_Y_OFFSETS[1]
+        middle_color = image[max(0, middle_y):min(image.shape[0], middle_y + cn.SUPPORT_GRAND_CE_HEIGHT),
+                             cn.SUPPORT_GRAND_CE_X:cn.SUPPORT_GRAND_CE_X + cn.SUPPORT_CE_SIZE[0]]
+        placeholder = False
+        if middle_color.size:
+            hsv = cv2.cvtColor(middle_color, cv2.COLOR_BGR2HSV)
+            placeholder = (float(hsv[..., 1].mean()) < 50 and float(hsv[..., 2].mean()) < 160
+                           and float(crops[1].std()) > 10)
+        matched_by_slot = {'top': matches[0], 'middle': None, 'bottom': matches[2]} if placeholder else {
+            'top': matches[0], 'middle': matches[1], 'bottom': matches[2],
+        }
+        for key, match in matched_by_slot.items():
+            if match is None:
+                continue
+            info = self._equips.get(match[0], {})
+            ids[key] = match[0]
+            names[key] = info.get('name')
+        effect = None
+        if not placeholder and middle_color.size:
+            hsv = cv2.cvtColor(middle_color[:, :32], cv2.COLOR_BGR2HSV)
+            blue = int(((hsv[..., 0] >= 80) & (hsv[..., 0] <= 115)
+                        & (hsv[..., 1] > 70) & (hsv[..., 2] > 80)).sum())
+            gold = int(((hsv[..., 0] >= 8) & (hsv[..., 0] <= 38)
+                        & (hsv[..., 1] > 70) & (hsv[..., 2] > 80)).sum())
+            if blue >= 100 and blue > gold * 1.3:
+                effect = 'np50'
+            elif gold >= 100 and gold > blue * 2:
+                effect = 'original'
+        return names, ids, effect
+
     def support(self, image: np.ndarray, row: tuple[int, int, int, int]) -> SupportCandidate | None:
         if self._face_templates is None:
             self._face_templates = self._load('face')
@@ -158,6 +271,7 @@ class IdentityMatcher:
             self._ce_templates = self._load('ce')
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         face_y = row[3] - cn.SUPPORT_FACE_BOTTOM_OFFSET
+        grand = self._support_grand(gray, row, face_y)
         ce_y = row[3] - cn.SUPPORT_CE_BOTTOM_OFFSET
         if row[3] >= cn.BASE_SIZE[1]:
             face = gray[face_y + cn.SUPPORT_FACE_SEARCH_Y_OFFSET:
@@ -175,17 +289,25 @@ class IdentityMatcher:
                   cn.SUPPORT_CE_X:cn.SUPPORT_CE_X + cn.SUPPORT_CE_SIZE[0]]
         servant = self._match(face, self._face_templates, cn.SUPPORT_FACE_THRESHOLD,
                               cn.SUPPORT_FACE_MARGIN)
-        equip = self._match(ce, self._ce_templates, cn.SUPPORT_CE_THRESHOLD, cn.SUPPORT_CE_MARGIN)
-        if servant is None and equip is None:
-            return None
+        readable = bool(face.size and float(face.std()) >= 5.0 and row[3] - row[1] >= 130)
+        if not readable:
+            grand = None
+        equip = self._match(ce, self._ce_templates, cn.SUPPORT_CE_THRESHOLD, cn.SUPPORT_CE_MARGIN) \
+            if grand is not True else None
         servant_info = self._servants.get(servant[0], {}) if servant is not None else {}
         equip_info = self._equips.get(equip[0], {}) if equip is not None else {}
+        grand_ce, grand_ce_ids, grand_bond_effect = self._grand_ces(image, gray, row, face_y) if grand is True else (None, None, None)
         return SupportCandidate(
             name=str(servant_info.get('name', '')),
             svt_id=servant[0] if servant is not None else None,
             role=servant_info.get('classLabel'),
             ce=equip_info.get('name'),
             ce_id=equip[0] if equip is not None else None,
+            grand=grand,
+            grand_ce=grand_ce,
+            grand_ce_ids=grand_ce_ids,
+            grand_bond_effect=grand_bond_effect,
+            readable=readable,
         )
 
     def _load_commands(self) -> list[CommandTemplate]:
