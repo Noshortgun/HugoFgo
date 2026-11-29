@@ -1,0 +1,2134 @@
+{
+  "source": "data/CN/assets/atlas/index.json",
+  "servants": [
+    {
+      "id": 100100,
+      "name": "阿尔托莉雅·潘德拉贡",
+      "classLabel": "Saber",
+      "type": "normal",
+      "collectionNo": 2,
+      "face": "/data/CN/assets/atlas/faces/100100.png",
+      "card": "/data/CN/assets/atlas/cards/100100.png",
+      "noblePhantasms": [
+        {
+          "id": 100101,
+          "name": "誓约胜利之剑",
+          "card": "2",
+          "priority": 101
+        },
+        {
+          "id": 100102,
+          "name": "誓约胜利之剑",
+          "card": "2",
+          "priority": 102
+        }
+      ],
+      "skills": [
+        {
+          "id": 5450,
+          "num": 1,
+          "name": "领袖气质 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00300.png",
+          "target": "allAllies",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 92550,
+          "num": 2,
+          "name": "魔力放出 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00306.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 57550,
+          "num": 3,
+          "name": "直觉 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00603.png",
+          "target": "self",
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 756450,
+          "num": 2,
+          "name": "龙之炉心 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00306.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 94052299,
+          "condQuestPhase": 3,
+          "priority": 2
+        },
+        {
+          "id": 501650,
+          "num": 3,
+          "name": "闪耀之路 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00601.png",
+          "target": "self",
+          "condLimitCount": 3,
+          "condQuestId": 94026514,
+          "condQuestPhase": 3,
+          "priority": 2
+        }
+      ]
+    },
+    {
+      "id": 201300,
+      "name": "阿拉什",
+      "classLabel": "Archer",
+      "type": "normal",
+      "collectionNo": 16,
+      "face": "/data/CN/assets/atlas/faces/201300.png",
+      "card": "/data/CN/assets/atlas/cards/201300.png",
+      "noblePhantasms": [
+        {
+          "id": 201301,
+          "name": "流星一条",
+          "card": "2",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        },
+        {
+          "id": 201302,
+          "name": "流星一条",
+          "card": "2",
+          "priority": 102,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 85650,
+          "num": 1,
+          "name": "健硕 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00400.png",
+          "target": "self",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 19550,
+          "num": 2,
+          "name": "千里眼 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00604.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 232550,
+          "num": 3,
+          "name": "箭矢制作 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00601.png",
+          "target": "self",
+          "condLimitCount": 4,
+          "condQuestId": 94004104,
+          "condQuestPhase": 5,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 204100,
+      "name": "织田信胜",
+      "classLabel": "Archer",
+      "type": "normal",
+      "collectionNo": 294,
+      "face": "/data/CN/assets/atlas/faces/204100.png",
+      "card": "/data/CN/assets/atlas/cards/204100.png",
+      "noblePhantasms": [
+        {
+          "id": 204101,
+          "name": "魔王回天·曼殊沙华",
+          "card": "2",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 795250,
+          "num": 1,
+          "name": "稚拙的谋略 D",
+          "icon": "/data/CN/assets/atlas/skills/skill_00512.png",
+          "target": "enemy",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 796450,
+          "num": 2,
+          "name": "吾，以身殉魔天 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00605.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 797350,
+          "num": 3,
+          "name": "战乱的谎花 C",
+          "icon": "/data/CN/assets/atlas/skills/skill_00700.png",
+          "target": "self",
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 205300,
+      "name": "图坦卡蒙",
+      "classLabel": "Archer",
+      "type": "normal",
+      "collectionNo": 427,
+      "face": "/data/CN/assets/atlas/faces/205300.png",
+      "card": "/data/CN/assets/atlas/cards/205300.png",
+      "noblePhantasms": [
+        {
+          "id": 205301,
+          "name": "？？？",
+          "card": "1",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        },
+        {
+          "id": 205302,
+          "name": "过甚神秘的心脏",
+          "card": "1",
+          "priority": 102,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 2431450,
+          "num": 1,
+          "name": "帝王谷 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00601.png",
+          "target": "allAllies",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2432650,
+          "num": 2,
+          "name": "扫灭的阿玛纳 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00305.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2425450,
+          "num": 3,
+          "name": "？？？",
+          "icon": "/data/CN/assets/atlas/skills/skill_00404.png",
+          "target": "self",
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 1000,
+              "kind": "guts",
+              "timing": "immediate",
+              "turns": 3,
+              "count": 1
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 404200,
+      "name": "哈贝特洛特",
+      "classLabel": "Rider",
+      "type": "normal",
+      "collectionNo": 315,
+      "face": "/data/CN/assets/atlas/faces/404200.png",
+      "card": "/data/CN/assets/atlas/cards/404200.png",
+      "noblePhantasms": [
+        {
+          "id": 404201,
+          "name": "为你纺织的时光之轮",
+          "card": "1",
+          "priority": 101
+        }
+      ],
+      "skills": [
+        {
+          "id": 889550,
+          "num": 1,
+          "name": "幸运的纺线 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00600.png",
+          "target": "ally",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 890450,
+          "num": 2,
+          "name": "速缝的纺线 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00305.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 891650,
+          "num": 3,
+          "name": "新娘的守护者 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00403.png",
+          "target": "ally",
+          "plannedEffects": [
+            {
+              "target": "ally",
+              "rate": 1000,
+              "conditional": true,
+              "kind": "guts",
+              "timing": "immediate",
+              "turns": 5,
+              "count": 1
+            },
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "endTurn",
+              "turns": 1
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 502100,
+      "name": "库·丘林",
+      "classLabel": "Caster",
+      "type": "normal",
+      "collectionNo": 38,
+      "face": "/data/CN/assets/atlas/faces/502100.png",
+      "card": "/data/CN/assets/atlas/cards/502100.png",
+      "noblePhantasms": [
+        {
+          "id": 502101,
+          "name": "灼烧殆尽的炎笼",
+          "card": "2",
+          "priority": 101
+        },
+        {
+          "id": 502102,
+          "name": "灼烧殆尽的炎笼",
+          "card": "2",
+          "priority": 102
+        }
+      ],
+      "skills": [
+        {
+          "id": 9550,
+          "num": 1,
+          "name": "卢恩魔术 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00303.png",
+          "target": "self",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 59550,
+          "num": 2,
+          "name": "避矢之加护 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00402.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 12350,
+          "num": 3,
+          "name": "重整旗鼓 C",
+          "icon": "/data/CN/assets/atlas/skills/skill_00608.png",
+          "target": "self",
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 127250,
+          "num": 1,
+          "name": "原初之卢恩",
+          "icon": "/data/CN/assets/atlas/skills/skill_00303.png",
+          "target": "self",
+          "condLimitCount": 0,
+          "condQuestId": 94008004,
+          "condQuestPhase": 5,
+          "priority": 2
+        },
+        {
+          "id": 899650,
+          "num": 3,
+          "name": "于泉之处 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00608.png",
+          "target": "self",
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 1000,
+              "kind": "retreat",
+              "timing": "endTurn",
+              "turns": 1
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 3000915,
+          "condQuestPhase": 8,
+          "priority": 2
+        }
+      ]
+    },
+    {
+      "id": 504400,
+      "name": "陈宫",
+      "classLabel": "Caster",
+      "type": "normal",
+      "collectionNo": 258,
+      "face": "/data/CN/assets/atlas/faces/504400.png",
+      "card": "/data/CN/assets/atlas/cards/504400.png",
+      "noblePhantasms": [
+        {
+          "id": 504401,
+          "name": "掎角一阵",
+          "card": "1",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "firstOtherAlly",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 202150,
+          "num": 1,
+          "name": "替罪羊 E",
+          "icon": "/data/CN/assets/atlas/skills/skill_00700.png",
+          "target": "ally",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 100452,
+          "num": 2,
+          "name": "军师的忠言 B++",
+          "icon": "/data/CN/assets/atlas/skills/skill_00400.png",
+          "target": "allAllies",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 643550,
+          "num": 3,
+          "name": "军师的夙愿 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00306.png",
+          "target": "ally",
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 704900,
+      "name": "静希草十郎",
+      "classLabel": "Berserker",
+      "type": "normal",
+      "collectionNo": 414,
+      "face": "/data/CN/assets/atlas/faces/704900.png",
+      "card": "/data/CN/assets/atlas/cards/704900.png",
+      "noblePhantasms": [
+        {
+          "id": 704901,
+          "name": "坐■不明　恶灵击■",
+          "card": "2",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 2345550,
+          "num": 1,
+          "name": "无死不杀遍路 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00315.png",
+          "target": "self",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2346550,
+          "num": 2,
+          "name": "借轮转自在趺坐 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00601.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2347550,
+          "num": 3,
+          "name": "百骨万世千塔修验 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00317.png",
+          "target": "self",
+          "secondarySelection": {
+            "type": "selectAddInfo",
+            "label": "请选择1回合后指令卡将变为哪一种类型",
+            "shape": "buttons3",
+            "optionCount": 3,
+            "options": [
+              {
+                "value": 0,
+                "label": "Quick",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              },
+              {
+                "value": 1,
+                "label": "Arts",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              },
+              {
+                "value": 2,
+                "label": "Buster",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              }
+            ],
+            "followUpTarget": null
+          },
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "id": 1100100,
+      "name": "安哥拉曼纽",
+      "classLabel": "Avenger",
+      "type": "normal",
+      "collectionNo": 107,
+      "face": "/data/CN/assets/atlas/faces/1100100.png",
+      "card": "/data/CN/assets/atlas/cards/1100100.png",
+      "noblePhantasms": [
+        {
+          "id": 1100101,
+          "name": "万象之伪誊抄",
+          "card": "1",
+          "priority": 101
+        }
+      ],
+      "skills": [
+        {
+          "id": 197350,
+          "num": 1,
+          "name": "右齿啮咬 C",
+          "icon": "/data/CN/assets/atlas/skills/skill_00520.png",
+          "target": "enemy",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 198350,
+          "num": 2,
+          "name": "左齿啮咬 C",
+          "icon": "/data/CN/assets/atlas/skills/skill_00513.png",
+          "target": "enemy",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 199550,
+          "num": 3,
+          "name": "死灭愿望 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00304.png",
+          "target": "self",
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "endTurn",
+              "turns": 5
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 458650,
+          "num": 3,
+          "name": "四夜终末 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00304.png",
+          "target": "self",
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "endTurn",
+              "turns": 5
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 911100101,
+          "condQuestPhase": 1,
+          "priority": 2
+        },
+        {
+          "id": 458900,
+          "num": 3,
+          "name": "四夜的终末 EX",
+          "icon": "/data/CN/assets/atlas/skills/skill_00314.png",
+          "target": "self",
+          "secondarySelection": {
+            "type": "selectAddInfo",
+            "label": "请选择要获得哪种毅力效果",
+            "shape": "buttons3",
+            "optionCount": 3,
+            "options": [
+              {
+                "value": 0,
+                "label": "不付与毅力",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              },
+              {
+                "value": 1,
+                "label": "毅力回复50%",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              },
+              {
+                "value": 2,
+                "label": "毅力回复1",
+                "conditions": [
+                  {
+                    "cond": "NONE"
+                  }
+                ]
+              }
+            ],
+            "followUpTarget": null
+          },
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "endTurn",
+              "turns": 5
+            },
+            {
+              "target": "self",
+              "rate": 1000,
+              "conditional": true,
+              "kind": "guts",
+              "timing": "immediate",
+              "turns": 6,
+              "count": 1
+            }
+          ],
+          "condLimitCount": 3,
+          "condQuestId": 94142501,
+          "condQuestPhase": 3,
+          "priority": 3
+        }
+      ]
+    },
+    {
+      "id": 1102100,
+      "name": "藤堂平助",
+      "classLabel": "Avenger",
+      "type": "normal",
+      "collectionNo": 454,
+      "face": "/data/CN/assets/atlas/faces/1102100.png",
+      "card": "/data/CN/assets/atlas/cards/1102100.png",
+      "noblePhantasms": [
+        {
+          "id": 1102101,
+          "name": "魁·一番星！！",
+          "card": "3",
+          "priority": 101,
+          "plannedEffects": [
+            {
+              "target": "self",
+              "rate": 5000,
+              "kind": "retreat",
+              "timing": "immediate"
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": 2560450,
+          "num": 1,
+          "name": "死番 B",
+          "icon": "/data/CN/assets/atlas/skills/skill_00700.png",
+          "target": "self",
+          "condLimitCount": 0,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2561550,
+          "num": 2,
+          "name": "魁老师 A",
+          "icon": "/data/CN/assets/atlas/skills/skill_00304.png",
+          "target": "self",
+          "condLimitCount": 1,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        },
+        {
+          "id": 2562350,
+          "num": 3,
+          "name": "炮术义肢 C",
+          "icon": "/data/CN/assets/atlas/skills/skill_00302.png",
+          "target": "self",
+          "condLimitCount": 3,
+          "condQuestId": 0,
+          "condQuestPhase": 0,
+          "priority": 1
+        }
+      ]
+    }
+  ],
+  "rawSource": "data/atlas-nice-cn.json",
+  "rawServants": [
+    {
+      "id": 100100,
+      "skills": [
+        {
+          "id": 5450,
+          "functions": [
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "ptAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1,
+                  "Value": 90
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 126,
+                  "type": "upAtk"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "noblePhantasms": [
+        {
+          "id": 100101,
+          "functions": [
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 3000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "gainNp",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 2000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "hastenNpturn",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 1
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 201300,
+      "skills": [],
+      "noblePhantasms": [
+        {
+          "id": 201301,
+          "functions": [
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 6000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 0
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        },
+        {
+          "id": 201302,
+          "functions": [
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 8000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 0
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 204100,
+      "skills": [],
+      "noblePhantasms": [
+        {
+          "id": 204101,
+          "functions": [
+            {
+              "funcType": "gainNp",
+              "funcTargetType": "ptOther",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 1000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "hastenNpturn",
+              "funcTargetType": "ptOther",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 1
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "ptOther",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1,
+                  "Value": 100
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 102,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "ptAll",
+              "functvals": [
+                {
+                  "id": 2721,
+                  "name": "nobunaga"
+                }
+              ],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1,
+                  "Value": 200,
+                  "HideMiss": 1,
+                  "HideNoEffect": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 102,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "HideMiss": 1,
+                  "HideNoEffect": 1
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 205300,
+      "skills": [
+        {
+          "id": 2425450,
+          "functions": [
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": 1,
+                  "Value": 3000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 180,
+                  "type": "guts"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 171,
+                  "type": "avoidState"
+                }
+              ]
+            },
+            {
+              "funcType": "gainNp",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 2000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "hastenNpturn",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 1
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ],
+      "noblePhantasms": [
+        {
+          "id": 205301,
+          "functions": [
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 200
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 138,
+                  "type": "upNpdamage"
+                }
+              ]
+            },
+            {
+              "funcType": "damageNpIndividual",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 9000,
+                  "Target": 2019,
+                  "Correction": 1500
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 125,
+                  "type": "reduceHp"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 1115,
+                  "type": "upFuncHpReduce"
+                }
+              ]
+            },
+            {
+              "funcType": "instantDeath",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        },
+        {
+          "id": 205302,
+          "functions": [
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 200
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 138,
+                  "type": "upNpdamage"
+                }
+              ]
+            },
+            {
+              "funcType": "damageNpIndividual",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 9000,
+                  "Target": 2019,
+                  "Correction": 1500
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 125,
+                  "type": "reduceHp"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 1115,
+                  "type": "upFuncHpReduce"
+                }
+              ]
+            },
+            {
+              "funcType": "instantDeath",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 404200,
+      "skills": [
+        {
+          "id": 891650,
+          "functions": [
+            {
+              "funcType": "addState",
+              "funcTargetType": "ptOne",
+              "functvals": [
+                {
+                  "id": 2,
+                  "name": "genderFemale"
+                }
+              ],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 155,
+                  "type": "invincible"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "ptOne",
+              "functvals": [
+                {
+                  "id": 2,
+                  "name": "genderFemale"
+                }
+              ],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": 1,
+                  "Value": 3000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 180,
+                  "type": "guts"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "ptOne",
+              "functvals": [
+                {
+                  "id": 2,
+                  "name": "genderFemale"
+                }
+              ],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 122,
+                  "type": "regainHp"
+                }
+              ]
+            },
+            {
+              "funcType": "subState",
+              "funcTargetType": "ptOne",
+              "functvals": [
+                {
+                  "id": 2,
+                  "name": "genderFemale"
+                }
+              ],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 966262,
+                  "Value2": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 3631,
+                  "type": "delayFunction"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "noblePhantasms": []
+    },
+    {
+      "id": 502100,
+      "skills": [
+        {
+          "id": 899650,
+          "functions": [
+            {
+              "funcType": "subState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "gainHp",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {
+                "funcIndividuality": [
+                  {
+                    "id": 2984,
+                    "name": "unknown"
+                  }
+                ]
+              },
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 500
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1,
+                  "Value": 200
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 126,
+                  "type": "upAtk"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 966446,
+                  "Value2": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 3686,
+                  "type": "delayFunction"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "noblePhantasms": []
+    },
+    {
+      "id": 504400,
+      "skills": [],
+      "noblePhantasms": [
+        {
+          "id": 504401,
+          "functions": [
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 9000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "damageNp",
+              "funcTargetType": "enemyAll",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 0
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "ptSelfAnotherFirst",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "TargetIndiv": -3076,
+                  "IncludeIgnoreIndividuality": 1
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 704900,
+      "skills": [],
+      "noblePhantasms": [
+        {
+          "id": 704901,
+          "functions": [
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 100
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 126,
+                  "type": "upAtk"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 189,
+                  "type": "pierceInvincible"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 5560,
+                  "type": "pierceSubdamage"
+                }
+              ]
+            },
+            {
+              "funcType": "damageNpStateIndividualFix",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 6000,
+                  "Target": 3058,
+                  "Correction": 1500
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1100100,
+      "skills": [
+        {
+          "id": 199550,
+          "functions": [
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 930003,
+                  "Value2": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 232,
+                  "type": "delayFunction"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 200,
+                  "ParamAdd": 200,
+                  "ParamMax": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 100,
+                  "type": "upCommandall"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 458650,
+          "functions": [
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 930003,
+                  "Value2": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 948,
+                  "type": "delayFunction"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 200,
+                  "ParamAdd": 200,
+                  "ParamMax": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 100,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 6,
+                  "Count": 1,
+                  "Value": 500
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 949,
+                  "type": "gutsRatio"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 458900,
+          "functions": [
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 930003,
+                  "Value2": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 948,
+                  "type": "delayFunction"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 200,
+                  "ParamAdd": 200,
+                  "ParamMax": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 100,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 5,
+                  "Count": -1,
+                  "Value": 200,
+                  "ParamAdd": 200,
+                  "ParamMax": 1000
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 101,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "gainNp",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 2000
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "hastenNpturn",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 1
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 6,
+                  "Count": 1,
+                  "Value": 500,
+                  "ActSelectIndex": 1
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 949,
+                  "type": "gutsRatio"
+                }
+              ]
+            },
+            {
+              "funcType": "addState",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 6,
+                  "Count": 1,
+                  "Value": 1,
+                  "ActSelectIndex": 2
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 3215,
+                  "type": "guts"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "noblePhantasms": []
+    },
+    {
+      "id": 1102100,
+      "skills": [],
+      "noblePhantasms": [
+        {
+          "id": 1102101,
+          "functions": [
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 1,
+                  "Count": -1,
+                  "Value": 100
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 100,
+                  "type": "upCommandall"
+                }
+              ]
+            },
+            {
+              "funcType": "damageNpIndividual",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Value": 12000,
+                  "Target": 300,
+                  "Correction": 1500
+                }
+              ],
+              "buffs": []
+            },
+            {
+              "funcType": "addStateShort",
+              "funcTargetType": "enemy",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 1000,
+                  "Turn": 3,
+                  "Count": -1,
+                  "Value": 200
+                }
+              ],
+              "buffs": [
+                {
+                  "id": 148,
+                  "type": "downDefence"
+                }
+              ]
+            },
+            {
+              "funcType": "forceInstantDeath",
+              "funcTargetType": "self",
+              "functvals": [],
+              "funcquestTvals": [],
+              "script": {},
+              "svals": [
+                {
+                  "Rate": 5000
+                }
+              ],
+              "buffs": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

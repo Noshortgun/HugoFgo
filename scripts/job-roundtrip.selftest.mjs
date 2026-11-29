@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import jobSchema from '../schemas/job-v1.schema.json' with { type: 'json' };
+import plannedFrontlineAtlas from './fixtures/planned-frontline-atlas-cn.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = await build({
   stdin: {
-    contents: "export * from './src/job.ts'; export { emptyServant, team, mysticCodes } from './src/data.ts'; export { dedupeJobDiagnostics, inspectUnsupportedJob } from './src/jobValidation.ts'; export { frontlineEntries, normalizeServantOrder } from './src/servantOrder.ts'; export { convertChaldeaTeam } from './src/chaldea.ts'; export { PlannedFrontline } from './src/plannedFrontline.ts';",
+    contents: "export * from './src/job.ts'; export { emptyServant, team, mysticCodes } from './src/data.ts'; export { dedupeJobDiagnostics, inspectUnsupportedJob } from './src/jobValidation.ts'; export { frontlineEntries, normalizeServantOrder } from './src/servantOrder.ts'; export { convertChaldeaTeam } from './src/chaldea.ts'; export { PlannedFrontline, projectPlannedFrontline } from './src/plannedFrontline.ts'; export { assembleServantAssets, servantChoicesFromAtlas } from './src/servantAssets.ts';",
     resolveDir: root,
     sourcefile: 'job-roundtrip.ts',
     loader: 'ts',
@@ -491,6 +492,361 @@ const masterTarget = masterTargetConverted.waves[2].turns[0].actions.find((actio
 assert.equal(masterTarget.playerTargetSlot, 1, '御主单体技能必须按礼装图库保留目标，不能等待不存在的自动返回');
 assert.equal(masterTarget.detail, '目标：谜之代行者C.I.E.L', '御主技能目标必须映射到当前前排的 C.I.E.L');
 
+const manualChoices = jobModule.servantChoicesFromAtlas(plannedFrontlineAtlas.servants);
+const manualHabet = manualChoices.find((member) => member.svtId === 404200);
+const manualArash = manualChoices.find((member) => member.svtId === 201300);
+assert.ok(manualHabet?.skills[2].plannedEffects?.some((effect) => effect.kind === 'retreat' && effect.timing === 'endTurn'),
+  '真实 Atlas 手动选择哈贝特洛特后必须保留三技能的回合结束退场');
+assert.ok(manualArash?.noblePhantasm?.plannedEffects?.some((effect) => effect.kind === 'retreat' && effect.timing === 'immediate'),
+  '真实 Atlas 手动选择阿拉什后必须装配当前宝具及其立即退场');
+assert.equal(manualArash?.npId, 201302, '手动选择必须装配当前优先级最高的宝具版本');
+const manualDelayed = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+manualDelayed.applyEffects(0, manualHabet.skills[2].plannedEffects, 1);
+assert.deepEqual([0, 1, 2].map((position) => manualDelayed.slotAt(position)), [0, 1, 2],
+  '哈贝特洛特施放三技能的当前回合必须仍显示原前排');
+manualDelayed.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => manualDelayed.slotAt(position)), [3, 1, 2],
+  '哈贝特洛特三技能必须在回合边界消费首位候补');
+const manualImmediate = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+manualImmediate.applyEffects(0, manualArash.noblePhantasm.plannedEffects);
+assert.deepEqual([0, 1, 2].map((position) => manualImmediate.slotAt(position)), [0, 1, 2],
+  '阿拉什宝具的当前回合必须仍显示行动者，不能立即补位');
+manualImmediate.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => manualImmediate.slotAt(position)), [3, 1, 2],
+  '阿拉什立即退场必须在回合边界移除并补位');
+const immediateRetreatThenGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+immediateRetreatThenGuts.applyEffects(0, [{ kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 }]);
+immediateRetreatThenGuts.applyEffects(0, [{ kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: 1, rate: 1000 }]);
+assert.equal(immediateRetreatThenGuts.slotAt(0), 0, '立即退场后的当前回合必须仍显示行动者');
+immediateRetreatThenGuts.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => immediateRetreatThenGuts.slotAt(position)), [3, 1, 2],
+  '立即退场后才施加的毅力不得追溯取消已经确定的退场');
+assert.deepEqual(immediateRetreatThenGuts.reserveSlots, [4, 5], '立即退场后施加毅力不得改变候补消费');
+const gutsThenImmediateRetreat = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+gutsThenImmediateRetreat.applyEffects(0, [{ kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: 1, rate: 1000 }]);
+gutsThenImmediateRetreat.applyEffects(0, [{ kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 }]);
+gutsThenImmediateRetreat.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => gutsThenImmediateRetreat.slotAt(position)), [0, 1, 2],
+  '立即退场前已有的毅力必须按动作顺序阻止退场');
+assert.deepEqual(gutsThenImmediateRetreat.reserveSlots, [3, 4, 5], '已有毅力阻止立即退场时不得消费候补');
+const delayedRetreatThenGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+delayedRetreatThenGuts.applyEffects(0, [{ kind: 'retreat', target: 'self', timing: 'endTurn', turns: 1, rate: 5000 }]);
+delayedRetreatThenGuts.applyEffects(0, [{ kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: 1, rate: 1000 }]);
+delayedRetreatThenGuts.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => delayedRetreatThenGuts.slotAt(position)), [0, 1, 2],
+  '回合结束退场必须在结算时检查之后施加的毅力');
+assert.deepEqual(delayedRetreatThenGuts.reserveSlots, [3, 4, 5], '毅力阻止延迟退场时不得消费候补');
+
+const projectedMembers = Array.from({ length: 6 }, (_, slot) => ({
+  ...manualChoices.find((member) => member.svtId === 100100),
+  memberInstanceId: `projected-${slot}`,
+}));
+projectedMembers[0] = { ...manualHabet, memberInstanceId: 'projected-0' };
+const projectedHabetAction = {
+  id: 1,
+  kind: 'skill',
+  title: '哈贝特洛特 · 新娘的守护者 EX',
+  detail: '',
+  icon: 'skill_00403',
+  memberInstanceId: 'projected-0',
+  playerTarget: 'projected-1',
+  skill: 2,
+};
+const projectedCurrent = jobModule.projectPlannedFrontline(
+  projectedMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 1 },
+);
+assert.deepEqual([0, 1, 2].map((position) => projectedCurrent.slotAt(position)), [0, 1, 2],
+  '操作序列当前回合必须保留哈贝特洛特与技能目标');
+const projectedNext = jobModule.projectPlannedFrontline(
+  projectedMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => projectedNext.slotAt(position)), [3, 1, 2],
+  '操作序列下一回合必须显示补位从者');
+const projectedDeleted = jobModule.projectPlannedFrontline(
+  projectedMembers,
+  { actionsBySlot: { '1-1': [] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => projectedDeleted.slotAt(position)), [0, 1, 2],
+  '删除退场动作后必须从初始编队纯重算，不能残留旧补位');
+
+const unavailableHabet = jobModule.assembleServantAssets(manualHabet, undefined, 4, {
+  atlasAvailable: false,
+  placeholder: true,
+});
+assert.ok(unavailableHabet.skills.every((skill) => skill.plannedEffects === undefined),
+  '图库不可用后不得继续沿用旧区服或旧资源的技能退场效果');
+assert.equal(unavailableHabet.noblePhantasm, undefined, '图库不可用后不得保留陈旧宝具定义');
+const partiallyLoadedHabet = jobModule.assembleServantAssets(manualHabet, undefined, 4, {
+  atlasAvailable: true,
+  placeholder: true,
+});
+assert.ok(partiallyLoadedHabet.skills.every((skill) => skill.plannedEffects === undefined),
+  '图库已加载但当前从者定义缺失时同样不得沿用旧计划效果');
+const unavailableMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...unavailableHabet, memberInstanceId: 'projected-0' } : member);
+const unavailableProjection = jobModule.projectPlannedFrontline(
+  unavailableMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => unavailableProjection.slotAt(position)), [0, 1, 2],
+  '图库不完整时不得按旧效果猜测退场');
+assert.ok(unavailableProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
+  '图库不完整时必须给出需要人工核对的计划前排诊断');
+const partiallyLoadedMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...partiallyLoadedHabet, memberInstanceId: 'projected-0' } : member);
+const partiallyLoadedProjection = jobModule.projectPlannedFrontline(
+  partiallyLoadedMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => partiallyLoadedProjection.slotAt(position)), [0, 1, 2],
+  '图库已加载但从者定义缺失时不得猜测退场');
+assert.ok(partiallyLoadedProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
+  '部分图库定义缺失时必须给出需要人工核对的计划前排诊断');
+const habetAsset = plannedFrontlineAtlas.servants.find((servant) => servant.id === 404200);
+const emptySkillListHabet = jobModule.assembleServantAssets(manualHabet, { ...habetAsset, skills: [] }, 4, { placeholder: true });
+assert.ok(emptySkillListHabet.skills.every((skill) => skill.plannedEffects === undefined),
+  'Atlas 技能列表为空时不得沿用旧技能计划效果');
+const emptySkillListMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...emptySkillListHabet, memberInstanceId: 'projected-0' } : member);
+const emptySkillListProjection = jobModule.projectPlannedFrontline(
+  emptySkillListMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => emptySkillListProjection.slotAt(position)), [0, 1, 2],
+  'Atlas 技能列表为空时不得把占位技能当作已解析定义推演退场');
+assert.ok(emptySkillListProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
+  'Atlas 从者存在但技能列表为空时必须诊断技能定义未解析');
+const incompleteNpArashAsset = plannedFrontlineAtlas.servants.find((servant) => servant.id === 201300);
+const emptyNpListArash = jobModule.assembleServantAssets(manualArash, { ...incompleteNpArashAsset, noblePhantasms: [] }, 4, { placeholder: true });
+const emptyNpListMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...emptyNpListArash, memberInstanceId: 'projected-0' } : member);
+const emptyNpListProjection = jobModule.projectPlannedFrontline(
+  emptyNpListMembers,
+  {
+    actionsBySlot: { '1-1': [{ id: 1, kind: 'attack', title: '阿拉什 · 宝具', detail: '', icon: 'buster', memberInstanceId: 'projected-0' }] },
+    turnCountByWave: { 1: 2 },
+    waveCount: 1,
+  },
+  { wave: 1, turn: 2 },
+);
+assert.ok(emptyNpListProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
+  'Atlas 从者存在但宝具列表为空时必须诊断宝具定义未解析');
+
+const retreatCases = [
+  { id: 201300, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
+  { id: 204100, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
+  { id: 205300, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
+  { id: 404200, source: 'skill', turns: 1, expected: [3, 1, 2] },
+  { id: 502100, source: 'skill', turns: 1, expected: [3, 1, 2] },
+  { id: 504400, source: 'noblePhantasm', turns: 1, expected: [0, 3, 2] },
+  { id: 704900, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
+  { id: 1100100, source: 'skill', turns: 5, expected: [0, 1, 2] },
+  { id: 1102100, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
+];
+for (const testCase of retreatCases) {
+  const member = manualChoices.find((choice) => choice.svtId === testCase.id);
+  const definition = testCase.source === 'skill' ? member?.skills[2] : member?.noblePhantasm;
+  assert.ok(definition?.plannedEffects?.some((effect) => effect.kind === 'retreat'),
+    `${member?.name ?? testCase.id} 的当前图库定义必须包含退场效果`);
+  const plan = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+  plan.applyEffects(0, definition.plannedEffects, 1);
+  assert.deepEqual([0, 1, 2].map((position) => plan.slotAt(position)), [0, 1, 2],
+    `${member.name} 退场动作的当前回合必须保留所有行动者与目标`);
+  for (let turn = 0; turn < testCase.turns; turn++) plan.endTurn();
+  assert.deepEqual([0, 1, 2].map((position) => plan.slotAt(position)), testCase.expected,
+    `${member.name} 必须按当前技能或宝具效果在正确回合边界补位`);
+}
+const angraAsset = plannedFrontlineAtlas.servants.find((servant) => servant.id === 1100100);
+const angraOriginal = jobModule.assembleServantAssets(
+  manualChoices.find((member) => member.svtId === 1100100),
+  { ...angraAsset, skills: angraAsset.skills.filter((skill) => (skill.priority ?? 0) === 1) },
+  4,
+);
+const angraOriginalPlan = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+angraOriginalPlan.applyEffects(0, angraOriginal.skills[2].plannedEffects);
+for (let turn = 0; turn < 5; turn++) angraOriginalPlan.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => angraOriginalPlan.slotAt(position)), [3, 1, 2],
+  '安哥拉曼纽不带毅力选项的旧版当前定义必须在五回合后退场');
+const ordinaryPlan = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+const ordinary = manualChoices.find((member) => member.svtId === 100100);
+ordinaryPlan.applyEffects(0, ordinary.noblePhantasm.plannedEffects);
+ordinaryPlan.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => ordinaryPlan.slotAt(position)), [0, 1, 2],
+  '普通无退场宝具不得改变计划前排');
+assert.deepEqual(ordinaryPlan.reserveSlots, [3, 4, 5], '普通从者不得消费候补');
+
+const chenGong = manualChoices.find((member) => member.svtId === 504400);
+for (const testCase of [
+  { actor: 0, expected: [0, 3, 2], label: '最左侧' },
+  { actor: 1, expected: [3, 1, 2], label: '中间' },
+  { actor: 2, expected: [3, 1, 2], label: '最右侧' },
+]) {
+  const plan = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+  plan.applyEffects(testCase.actor, chenGong.noblePhantasm.plannedEffects, 2);
+  plan.endTurn();
+  assert.deepEqual([0, 1, 2].map((position) => plan.slotAt(position)), testCase.expected,
+    `陈宫在${testCase.label}时必须献祭最左侧其他前排并留在原位置`);
+  assert.deepEqual(plan.reserveSlots, [4, 5], '陈宫献祭只能消费一个首位候补');
+}
+const chenGongGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+chenGongGuts.applyEffects(1, [{ kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: 1, rate: 1000 }]);
+chenGongGuts.applyEffects(0, chenGong.noblePhantasm.plannedEffects);
+chenGongGuts.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => chenGongGuts.slotAt(position)), [0, 1, 2],
+  '陈宫献祭目标因毅力留下时不得移除目标或陈宫');
+assert.deepEqual(chenGongGuts.reserveSlots, [3, 4, 5], '毅力阻止献祭时不得消费候补');
+const chenGongNoTarget = new jobModule.PlannedFrontline([0], [3]);
+chenGongNoTarget.applyEffects(0, chenGong.noblePhantasm.plannedEffects);
+chenGongNoTarget.endTurn();
+assert.equal(chenGongNoTarget.slotAt(0), 0, '没有其他可献祭对象时不得移除陈宫');
+assert.deepEqual(chenGongNoTarget.reserveSlots, [3], '没有献祭对象时不得消费候补');
+assert.ok(chenGongNoTarget.diagnostics.some((diagnostic) => diagnostic.includes('无法确认退场对象')),
+  '没有其他可献祭对象时必须给出诊断');
+const chenGongNoReserve = new jobModule.PlannedFrontline([0, 1, 2], []);
+chenGongNoReserve.applyEffects(2, chenGong.noblePhantasm.plannedEffects);
+chenGongNoReserve.endTurn();
+assert.deepEqual([0, 1, 2].map((position) => chenGongNoReserve.slotAt(position)), [undefined, 1, 2],
+  '陈宫献祭候补耗尽时保留不完整目标位置且陈宫留场');
+assert.ok(chenGongNoReserve.diagnostics.some((diagnostic) => diagnostic.includes('没有可用候补')),
+  '陈宫献祭候补不足必须形成诊断');
+
+const arashAsset = plannedFrontlineAtlas.servants.find((servant) => servant.id === 201300);
+const decoratedArash = {
+  ...manualArash,
+  level: 'Lv. 80',
+  ce: '测试礼装',
+  ceId: 9300010,
+  ceImage: '/test-ce.png',
+  support: true,
+  supportRequired: true,
+};
+const ascendedArash = jobModule.assembleServantAssets(decoratedArash, {
+  ...arashAsset,
+  ascensionAssets: { 3: { face: '/stage-3-face.png', card: '/stage-3-card.png' } },
+}, 3);
+assert.equal(ascendedArash.image, '/stage-3-face.png', '再临切换必须使用当前再临头像');
+assert.equal(ascendedArash.art, '/stage-3-card.png', '再临切换必须使用当前再临卡面');
+assert.equal(ascendedArash.ce, '测试礼装', '共享装配必须保留概念礼装');
+assert.equal(ascendedArash.ceId, 9300010, '共享装配必须保留概念礼装 ID');
+assert.equal(ascendedArash.ceImage, '/test-ce.png', '共享装配必须保留概念礼装图像');
+assert.equal(ascendedArash.level, 'Lv. 80', '共享装配必须保留等级显示');
+assert.equal(ascendedArash.support, true, '共享装配必须保留助战标记');
+assert.deepEqual(ascendedArash.noblePhantasm.plannedEffects, manualArash.noblePhantasm.plannedEffects,
+  '再临切换后必须保留当前宝具退场效果');
+const reloadedArash = jobModule.assembleServantAssets(ascendedArash, {
+  ...arashAsset,
+  face: '/reloaded-face.png',
+  card: '/reloaded-card.png',
+}, 4);
+assert.equal(reloadedArash.image, '/reloaded-face.png', '资源刷新必须使用新区服或新资源头像');
+assert.equal(reloadedArash.art, '/reloaded-card.png', '资源刷新必须使用新区服或新资源卡面');
+assert.deepEqual(reloadedArash.skills.map((skill) => skill.plannedEffects), manualArash.skills.map((skill) => skill.plannedEffects),
+  '资源刷新后技能计划效果必须与手动选择一致');
+assert.deepEqual(reloadedArash.noblePhantasm, manualArash.noblePhantasm,
+  '资源刷新后当前宝具必须与手动选择一致');
+const updatedArashAsset = {
+  ...arashAsset,
+  noblePhantasms: [
+    ...arashAsset.noblePhantasms,
+    { id: 201399, name: '资源更新后的当前宝具', card: 'buster', priority: 1000 },
+  ],
+};
+const refreshedDefaultArash = jobModule.assembleServantAssets(manualArash, updatedArashAsset, 4);
+assert.equal(refreshedDefaultArash.npId, 201399, '未显式选择宝具时资源刷新必须采用更新后的当前默认宝具');
+assert.equal(refreshedDefaultArash.noblePhantasm.id, 201399, '非显式宝具选择必须同步装配更新后的默认宝具定义');
+const explicitlySelectedDefaultArash = jobModule.assembleServantAssets(manualArash, arashAsset, 4, { npId: manualArash.npId });
+const refreshedExplicitArash = jobModule.assembleServantAssets(explicitlySelectedDefaultArash, updatedArashAsset, 4);
+assert.equal(refreshedExplicitArash.npId, 201302, '用户显式选择的旧默认宝具必须在资源引入新默认后保留');
+assert.equal(refreshedExplicitArash.noblePhantasm.id, 201302, '显式宝具选择的定义必须跨资源刷新保留');
+const nonDefaultNpJob = structuredClone(job);
+nonDefaultNpJob.formation = [{
+  slot: 0,
+  name: arashAsset.name,
+  role: arashAsset.classLabel,
+  svtId: arashAsset.id,
+  limitCount: 4,
+  npId: 201301,
+}];
+let nonDefaultNpImportId = 1;
+const nonDefaultNpImported = jobModule.applyFormation(
+  nonDefaultNpJob,
+  [],
+  [],
+  () => `non-default-np-${nonDefaultNpImportId++}`,
+  (name, role) => plannedFrontlineAtlas.servants.find((servant) => servant.name === name && servant.classLabel === role),
+).members[0];
+assert.equal(nonDefaultNpImported.npId, 201301, '作业导入必须装配明确选择的非默认宝具');
+const nonDefaultNpReloaded = jobModule.assembleServantAssets(nonDefaultNpImported, arashAsset, 4);
+assert.equal(nonDefaultNpReloaded.npId, 201301, '资源刷新不得把导入的非默认宝具静默改成最高优先级版本');
+assert.equal(nonDefaultNpReloaded.noblePhantasm.id, 201301, '资源刷新必须保留非默认宝具定义');
+const nonDefaultNpAscended = jobModule.assembleServantAssets(nonDefaultNpImported, arashAsset, 3);
+assert.equal(nonDefaultNpAscended.npId, 201301, '再临切换不得把导入的非默认宝具静默改成最高优先级版本');
+assert.equal(nonDefaultNpAscended.noblePhantasm.id, 201301, '再临切换必须保留非默认宝具定义');
+const ascensionDependentAsset = {
+  id: 800100,
+  name: '再临宝具切换测试从者',
+  classLabel: 'Lancer',
+  type: 'normal',
+  collectionNo: 9999,
+  skills: [],
+  noblePhantasms: [
+    { id: 800104, priority: 1 },
+    { id: 800106, priority: 2 },
+    { id: 800197, priority: 3 },
+  ],
+};
+const ascensionDependentChoice = jobModule.servantChoicesFromAtlas([ascensionDependentAsset])[0];
+assert.equal(ascensionDependentChoice.npId, 800197, '手动选择必须装配第四再临的当前宝具');
+const ascensionDependentThird = jobModule.assembleServantAssets(ascensionDependentChoice, ascensionDependentAsset, 3);
+assert.equal(ascensionDependentThird.npId, 800106, '未显式选择非默认宝具时再临切换必须更新再临相关当前宝具');
+assert.equal(ascensionDependentThird.noblePhantasm.id, 800106, '再临相关当前宝具定义必须随有效再临阶段更新');
+const atlasImportJob = structuredClone(job);
+atlasImportJob.formation = plannedFrontlineAtlas.servants.slice(0, 6).map((servant, slot) => ({
+  slot,
+  name: servant.name,
+  role: servant.classLabel,
+  svtId: servant.id,
+  limitCount: 4,
+  npId: servant.noblePhantasms?.reduce((selected, np) => (np.priority ?? 0) > (selected.priority ?? 0) ? np : selected)?.id,
+}));
+let atlasImportId = 1;
+const atlasImported = jobModule.applyFormation(
+  atlasImportJob,
+  [],
+  [],
+  () => `atlas-import-${atlasImportId++}`,
+  (name, role) => plannedFrontlineAtlas.servants.find((servant) => servant.name === name && servant.classLabel === role),
+);
+atlasImported.members.slice(0, 6).forEach((member, slot) => {
+  const selected = manualChoices.find((choice) => choice.svtId === member.svtId);
+  assert.deepEqual(member.skills.map((skill) => skill.plannedEffects), selected.skills.map((skill) => skill.plannedEffects),
+    `作业导入槽位 ${slot + 1} 必须与手动选择共用技能计划效果`);
+  assert.deepEqual(member.noblePhantasm, selected.noblePhantasm,
+    `作业导入槽位 ${slot + 1} 必须与手动选择共用当前宝具`);
+  assert.equal(member.placeholder, true, '没有内置卡目录匹配时仍需保留原有占位从者行为');
+});
+const importedPlaceholderAction = {
+  id: 1,
+  kind: 'attack',
+  title: '阿拉什 · 流星一条',
+  detail: '',
+  icon: 'buster',
+  memberInstanceId: atlasImported.members[1].memberInstanceId,
+};
+const importedPlaceholderProjection = jobModule.projectPlannedFrontline(
+  atlasImported.members,
+  { actionsBySlot: { '1-1': [importedPlaceholderAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => importedPlaceholderProjection.slotAt(position)), [0, 3, 2],
+  '占位显示的作业导入从者仍必须按已解析的真实 Atlas 宝具定义推演');
+assert.ok(!importedPlaceholderProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库技能或宝具定义不完整')),
+  '占位显示不得让完整 Atlas 定义产生误诊断');
+
 const plannedFrontline = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
 assert.equal(plannedFrontline.orderChange(1, 3), true, '主动换人仍必须交换当前前排与候补');
 plannedFrontline.retreat(0);
@@ -530,6 +886,30 @@ const arashSuccessor = arashConverted.waves[1].turns[0].actions[0];
 assert.equal(arashSuccessor.memberSlot, 3, '阿拉什宝具的自我即死必须立即触发通用自动补位');
 assert.equal(arashSuccessor.playerTargetSlot, 3, '自我退场后指向原位置 0 的目标也必须映射到补位从者');
 assert.equal(arashSuccessor.title, '候补一 · 候补技能');
+
+const arashActiveNpConverted = jobModule.convertChaldeaTeam({
+  id: 11,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 201300 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }],
+    },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 2, isTD: true }] },
+      { type: 'skill', svt: 0, skill: 0, options: { playerTarget: 0 } },
+    ],
+  },
+}, {
+  201300: { id: 201300, name: '阿拉什', classLabel: 'Archer' },
+  900001: { id: 900001, name: '前排二', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+  900003: { id: 900003, name: '候补一', classLabel: '' },
+}, undefined, {
+  201300: plannedFrontlineAtlas.servants.find((servant) => servant.id === 201300),
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+assert.equal(arashActiveNpConverted.waves[1].turns[0].actions[0].memberSlot, 3,
+  'Chaldea 未显式保存 tdId 时也必须按共享当前宝具定义推演退场');
 
 const chenGongConverted = jobModule.convertChaldeaTeam({
   id: 2,
@@ -675,13 +1055,28 @@ conditionalGuts.applyEffects(0, [
   { kind: 'guts', target: 'self', timing: 'immediate', turns: 1, count: 1, conditional: true },
   { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
 ]);
+conditionalGuts.endTurn();
 assert.equal(conditionalGuts.slotAt(0), 0, '目标可能带有条件毅力时不得擅自推演退场');
+assert.ok(conditionalGuts.diagnostics.some((diagnostic) => diagnostic.includes('毅力') && diagnostic.includes('人工核对')),
+  '条件毅力阻止退场时必须给出人工核对诊断');
+
+const probabilisticGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+probabilisticGuts.applyEffects(0, [
+  { kind: 'guts', target: 'self', timing: 'immediate', turns: 1, count: 1, rate: 500 },
+  { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
+]);
+probabilisticGuts.endTurn();
+assert.equal(probabilisticGuts.slotAt(0), 0, '概率毅力仍必须按可能触发保留目标，不得擅自推演退场');
+assert.deepEqual(probabilisticGuts.reserveSlots, [3, 4, 5], '概率毅力阻止退场时不得消费候补');
+assert.ok(probabilisticGuts.diagnostics.some((diagnostic) => diagnostic.includes('毅力') && diagnostic.includes('人工核对')),
+  '概率毅力阻止退场时必须给出人工核对诊断');
 
 const unlimitedGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
 unlimitedGuts.applyEffects(0, [
   { kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: -1 },
   { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
 ]);
+unlimitedGuts.endTurn();
 assert.equal(unlimitedGuts.slotAt(0), 0, 'Atlas Count=-1 的不限次数毅力必须持续阻止退场推演');
 
 const missingEffectTarget = jobModule.convertChaldeaTeam({

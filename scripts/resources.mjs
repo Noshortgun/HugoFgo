@@ -10,6 +10,7 @@ import { migrateLegacyData } from './resource-migrate.mjs';
 import { metadataSource, readJsonOr } from './resource-utils.mjs';
 import { parseRegion, resourcePaths } from './resource-paths.mjs';
 import { servantSkillTarget } from './skill-target.mjs';
+import { assertPlannedFrontlineFixture } from './planned-frontline-effects.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const paths = resourcePaths(root);
@@ -272,6 +273,16 @@ function contract() {
   const categories = Object.entries(manifest.assetCategories)
     .map(([name, count]) => `${name}=${count}`).join(', ');
   console.log(`资源类别合约通过：${categories}`);
+  if (region === 'CN') {
+    const indexFile = `data/${region}/assets/atlas/index.json`;
+    if (!fs.existsSync(absolute(indexFile))) throw new Error(`计划前排资源合约需要完整本地索引：${absolute(indexFile)}`);
+    const fixture = readJson('scripts/fixtures/planned-frontline-atlas-cn.json');
+    const index = readJson(indexFile);
+    const rawFile = `data/${region}/atlas-nice-cn.json`;
+    const rawServants = fs.existsSync(absolute(rawFile)) ? readJson(rawFile) : fixture.rawServants;
+    assertPlannedFrontlineFixture(fixture, index, rawServants);
+    console.log(`计划前排资源合约通过：${fixture.servants.length} 名夹具从者，覆盖完整索引全部退场效果`);
+  }
 }
 
 async function update() {
@@ -370,6 +381,22 @@ if (command === 'self-test') {
   assert.equal(targetOf('self', 'ptFull'), 'self', '大和武尊一技能的 ptFull 是全体效果，不要求选择目标');
   assert.equal(targetOf('self', 'fieldOther'), 'self', '美游三技能的 fieldOther 是场地效果，不要求选择目标');
   assert.equal(targetOf('self', 'commandTypeSelfTreasureDevice'), 'self', '卫宫三技能只追加宝具卡色选择，不要求选择目标');
+  const effect = { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 };
+  const fixtureServant = { id: 1, name: '测试', skills: [{ id: 11, num: 1, plannedEffects: [effect] }], noblePhantasms: [] };
+  const rawServants = [{ id: 1, skills: [{ id: 11, functions: [{ funcType: 'forceInstantDeath', funcTargetType: 'self', svals: [{ Rate: 5000 }] }] }] }];
+  assertPlannedFrontlineFixture({ servants: [fixtureServant] }, { servants: [fixtureServant] }, rawServants);
+  const driftedFixture = structuredClone(fixtureServant);
+  driftedFixture.skills[0].plannedEffects[0].rate = 1000;
+  assert.throws(() => assertPlannedFrontlineFixture(
+    { servants: [driftedFixture] },
+    { servants: [driftedFixture] },
+    rawServants,
+  ), /生成规则漂移/, '夹具与索引同时漂移时仍必须被原始 Atlas 生成规则检出');
+  assert.throws(() => assertPlannedFrontlineFixture(
+    { servants: [fixtureServant] },
+    { servants: [fixtureServant, { ...fixtureServant, id: 2, skills: [], noblePhantasms: [{ id: 21, plannedEffects: [effect] }] }] },
+    rawServants,
+  ), /退场从者集合/, '完整索引新增退场从者时必须要求更新小夹具');
   console.log('资源管理器自检通过');
 } else if (command === 'check') {
   migrateLegacyData(paths);

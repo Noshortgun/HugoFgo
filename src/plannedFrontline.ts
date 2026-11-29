@@ -1,3 +1,5 @@
+import type { PlanSnapshot, Servant } from './types';
+
 export type PlannedFrontlineSlot = number | null;
 export type PlannedEffectTarget = 'self' | 'ally' | 'firstOtherAlly' | 'otherAllies' | 'allAllies';
 
@@ -15,7 +17,7 @@ export class PlannedFrontline {
   private readonly frontline: PlannedFrontlineSlot[];
   private readonly reserve: number[];
   private pendingEffects: { slot: number; effect: PlannedFrontlineEffect }[] = [];
-  private readonly gutsBySlot = new Map<number, { turns: number; count: number }>();
+  private readonly gutsBySlot = new Map<number, { turns: number; count: number; conditional?: boolean }>();
   readonly diagnostics: string[] = [];
 
   constructor(frontline: number[], reserve: number[]) {
@@ -62,7 +64,11 @@ export class PlannedFrontline {
     return true;
   }
 
-  applyEffects(actorSlot: number, effects: PlannedFrontlineEffect[] | undefined, targetSlot?: number) {
+  applyEffects(actorSlot: number, effects: PlannedFrontlineEffect[] | undefined, targetSlot?: number, definitionAvailable = true) {
+    if (!definitionAvailable) {
+      this.diagnostics.push(`槽位 ${actorSlot + 1} 的图库技能或宝具定义不完整，计划前排需要人工核对`);
+      return;
+    }
     effects?.forEach((effect) => {
       if ((effect.conditional || (effect.rate ?? 1000) < 1000) && effect.kind !== 'guts') {
         this.diagnostics.push('无法确认退场或换位效果的条件，计划前排保持不变');
@@ -76,12 +82,16 @@ export class PlannedFrontline {
       }
       targets.forEach((slot) => {
         if (effect.kind === 'guts' && effect.timing === 'immediate') {
-          this.gutsBySlot.set(slot, { turns: effect.turns ?? 1, count: effect.count ?? 1 });
+          this.gutsBySlot.set(slot, {
+            turns: effect.turns ?? 1,
+            count: effect.count ?? 1,
+            conditional: effect.conditional || (effect.rate ?? 1000) < 1000,
+          });
         }
         if (effect.kind === 'moveToBack' && effect.timing === 'endTurn') this.pendingEffects.push({ slot, effect });
         if (effect.kind !== 'retreat') return;
-        if (effect.timing === 'endTurn') this.pendingEffects.push({ slot, effect });
-        if (effect.timing === 'immediate') this.retreatWithGuts(slot);
+        if (effect.timing === 'immediate' && this.gutsPreventsRetreat(slot)) return;
+        this.pendingEffects.push({ slot, effect });
       });
     });
   }
@@ -95,7 +105,10 @@ export class PlannedFrontline {
         return;
       }
       if (pendingEffect.effect.kind === 'moveToBack') this.moveToBack(pendingEffect.slot);
-      if (pendingEffect.effect.kind === 'retreat') this.retreatWithGuts(pendingEffect.slot);
+      if (pendingEffect.effect.kind === 'retreat') {
+        if (pendingEffect.effect.timing === 'immediate') this.retreat(pendingEffect.slot);
+        else this.retreatWithGuts(pendingEffect.slot);
+      }
     });
     this.gutsBySlot.forEach((guts, slot) => {
       if (guts.turns < 0) return;
@@ -117,12 +130,48 @@ export class PlannedFrontline {
   }
 
   private retreatWithGuts(slot: number) {
-    const guts = this.gutsBySlot.get(slot);
-    if (guts && guts.turns !== 0 && guts.count !== 0) {
-      if (guts.count > 0) guts.count -= 1;
-      if (guts.count === 0) this.gutsBySlot.delete(slot);
-      return;
-    }
-    this.retreat(slot);
+    if (!this.gutsPreventsRetreat(slot)) this.retreat(slot);
   }
+
+  private gutsPreventsRetreat(slot: number): boolean {
+    const guts = this.gutsBySlot.get(slot);
+    if (!guts || guts.turns === 0 || guts.count === 0) return false;
+    if (guts.conditional) this.diagnostics.push(`槽位 ${slot + 1} 的毅力条件无法确认，计划前排按可能触发毅力保留，需要人工核对`);
+    if (guts.count > 0) guts.count -= 1;
+    if (guts.count === 0) this.gutsBySlot.delete(slot);
+    return true;
+  }
+}
+
+export function projectPlannedFrontline(
+  members: Servant[],
+  planState: Pick<PlanSnapshot, 'actionsBySlot' | 'turnCountByWave'> & { waveCount: number },
+  position: { wave: number; turn: number },
+): PlannedFrontline {
+  const { actionsBySlot, turnCountByWave, waveCount } = planState;
+  const { wave, turn } = position;
+  const plan = new PlannedFrontline([0, 1, 2], [3, 4, 5]);
+  const memberSlot = (id?: string) => members.findIndex((member) => member.memberInstanceId === id);
+  for (let waveNumber = 1; waveNumber <= wave && waveNumber <= waveCount; waveNumber++) {
+    const turnCount = turnCountByWave[waveNumber] ?? 1;
+    for (let turnNumber = 1; turnNumber <= turnCount; turnNumber++) {
+      if (waveNumber === wave && turnNumber > turn) break;
+      const key = `${waveNumber}-${turnNumber}`;
+      const list = [...(actionsBySlot[key] ?? [])].sort((left, right) => left.id - right.id);
+      list.forEach((action) => {
+        if (action.kind === 'orderChange') {
+          plan.orderChange(memberSlot(action.swapOutMemberInstanceId), memberSlot(action.swapInMemberInstanceId));
+          return;
+        }
+        if (action.kind !== 'skill' && action.kind !== 'attack') return;
+        const slot = memberSlot(action.memberInstanceId);
+        const member = members[slot];
+        if (slot < 0 || !member) return;
+        const definition = action.kind === 'skill' ? member.skills[action.skill ?? -1] : member.noblePhantasm;
+        plan.applyEffects(slot, definition?.plannedEffects, memberSlot(action.playerTarget), definition?.atlasDefinitionAvailable === true);
+      });
+      if (waveNumber < wave || turnNumber < turn) plan.endTurn();
+    }
+  }
+  return plan;
 }
