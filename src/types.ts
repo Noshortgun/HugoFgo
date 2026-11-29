@@ -1,3 +1,5 @@
+import type { PlannedFrontlineEffect } from './plannedFrontline';
+
 export type SkillTarget = 'self' | 'ally' | 'allAllies' | 'enemy' | 'allEnemies';
 
 export interface SkillSecondaryOption {
@@ -25,6 +27,7 @@ export interface SkillDefinition {
   iconUrl?: string;
   target: SkillTarget;
   secondarySelection?: SkillSecondarySelection;
+  plannedEffects?: PlannedFrontlineEffect[];
 }
 
 export type GrandBondEffect = 'original' | 'np50';
@@ -40,7 +43,7 @@ export interface Servant {
   svtId?: number;
   limitCount?: number;
   npId?: number;
-  noblePhantasm?: { id: number; name: string; card: string };
+  noblePhantasm?: { id: number; name: string; card: string; plannedEffects?: PlannedFrontlineEffect[] };
   name: string;
   role: string;
   image: string;

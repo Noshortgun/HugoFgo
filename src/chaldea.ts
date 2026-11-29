@@ -1,15 +1,22 @@
-import type { FallbackStrategy, HugoFgoJob, JobAction, JobCard, JobFormationSlot, JobTurn, JobWave, NpPosition, SelectedSkillOption, SkillSecondarySelection } from './types';
+import type { FallbackStrategy, HugoFgoJob, JobAction, JobCard, JobFormationSlot, JobTurn, JobWave, NpPosition, SelectedSkillOption, SkillSecondarySelection, SkillTarget } from './types';
 import type { EquipInfo } from './equips';
 import { fetchResourceJson, resourceRegion, type Region } from './resources';
+import { PlannedFrontline, type PlannedFrontlineEffect } from './plannedFrontline';
 
 interface SecondarySkill {
   num: number;
+  name?: string;
+  target?: SkillTarget;
   priority?: number;
+  condQuestId?: number;
+  condQuestPhase?: number;
   secondarySelection?: SkillSecondarySelection;
+  plannedEffects?: PlannedFrontlineEffect[];
 }
 interface SecondaryServant {
   id: number;
   skills: SecondarySkill[];
+  noblePhantasms?: { id: number; name?: string; plannedEffects?: SecondarySkill['plannedEffects'] }[];
 }
 export type SecondaryCatalog = Record<number, SecondaryServant>;
 
@@ -162,6 +169,7 @@ export function convertChaldeaTeam(
   catalog: Record<number, ChaldeaServantInfo>,
   equips?: Map<number, EquipInfo>,
   secondaryCatalog: SecondaryCatalog = {},
+  mysticSkillTargets?: SkillTarget[],
 ): HugoFgoJob {
   const data = team.data ?? {};
   const onField = data.team?.onFieldSvts ?? [];
@@ -203,7 +211,8 @@ export function convertChaldeaTeam(
     return entry;
   });
 
-  const frontline = [0, 1, 2];
+  const warnings: string[] = [];
+  const frontline = new PlannedFrontline([0, 1, 2], formation.slice(3).filter((entry) => entry.svtId !== undefined).map((entry) => entry.slot));
   const replacements = [...(data.delegate?.replaceMemberIndexes ?? [])];
   const turnEntries: { turn: JobTurn; target: number }[] = [];
   let current: { actions: JobAction[]; npPositions: Record<number, NpPosition>; cards: JobCard[] } = { actions: [], npPositions: {}, cards: [] };
@@ -213,14 +222,23 @@ export function convertChaldeaTeam(
   const pushAction = (action: JobAction) => {
     current.actions.push(action);
   };
+  const skillDefinitionForSlot = (slot: number | undefined, skill: number) => {
+    const svtId = slot === undefined ? undefined : formation[slot]?.svtId;
+    return svtId === undefined ? undefined : secondaryCatalog[svtId]?.skills
+      .filter((definition) => definition.num === skill + 1)
+      .reduce<SecondarySkill | undefined>((selected, definition) => (
+        !selected || (definition.priority ?? 0) > (selected.priority ?? 0) ? definition : selected
+      ), undefined);
+  };
 
   (data.actions ?? []).forEach((action) => {
     if (action.type === 'skill') {
       if (action.svt === undefined) {
         if (action.skill === 2 && replacements.length) {
           const [outIndex, inIndex] = replacements.shift()!;
-          const outSlot = frontline[outIndex];
+          const outSlot = frontline.slotAt(outIndex);
           const inSlot = 3 + inIndex;
+          if (outSlot === undefined) return;
           pushAction({
             kind: 'orderChange',
             title: `换人 · ${slotName(outSlot)} → ${slotName(inSlot)}`,
@@ -230,29 +248,44 @@ export function convertChaldeaTeam(
             swapOutSlot: outSlot,
             swapInSlot: inSlot,
           });
-          frontline[outIndex] = inSlot;
+          frontline.orderChange(outSlot, inSlot);
           return;
         }
+        const skill = action.skill ?? 0;
+        const targetSlot = mysticSkillTargets?.[skill] === 'ally' && action.options?.playerTarget !== undefined
+          ? frontline.slotAt(action.options.playerTarget)
+          : undefined;
         pushAction({
           kind: 'master',
-          title: `御主礼装 · 技能 ${(action.skill ?? 0) + 1}`,
-          detail: '御主礼装技能',
+          title: `御主礼装 · 技能 ${skill + 1}`,
+          detail: targetSlot === undefined ? '御主礼装技能' : `目标：${slotName(targetSlot)}`,
           icon: 'skill_00400',
-          skill: action.skill ?? 0,
+          skill,
+          playerTargetSlot: targetSlot,
         });
         return;
       }
-      const targetSlot = frontline[action.options?.playerTarget ?? 0];
-      const skillSlot = frontline[action.svt] ?? action.svt;
+      const sourceTargetSlot = action.options?.playerTarget === undefined ? undefined : frontline.slotAt(action.options.playerTarget);
+      const skillSlot = frontline.slotAt(action.svt);
+      const skill = action.skill ?? 0;
+      const definition = skillDefinitionForSlot(skillSlot, skill);
+      const targetType = definition?.target;
+      const keepPlayerTarget = targetType === 'ally' || (!targetType && sourceTargetSlot !== undefined);
+      const targetSlot = keepPlayerTarget ? sourceTargetSlot : undefined;
+      const targetDetail = targetType === 'self' ? '目标：自身'
+        : targetType === 'allAllies' ? '目标：己方全体'
+          : targetType === 'enemy' || targetType === 'allEnemies' ? '目标：敌方'
+            : `目标：${slotName(targetSlot ?? frontline.slotAt(0) ?? 0)}`;
       pushAction({
         kind: 'skill',
-        title: `${slotName(skillSlot)} · ${(action.skill ?? 0) + 1} 技能`,
-        detail: `目标：${slotName(targetSlot ?? frontline[0])}`,
-        icon: localIcons[(action.skill ?? 0) % localIcons.length],
+        title: `${slotName(skillSlot ?? action.svt)} · ${definition?.name ?? `${skill + 1} 技能`}`,
+        detail: targetDetail,
+        icon: localIcons[skill % localIcons.length],
         skill: action.skill,
         memberSlot: skillSlot,
         playerTargetSlot: targetSlot,
       });
+      if (skillSlot !== undefined) frontline.applyEffects(skillSlot, definition?.plannedEffects, sourceTargetSlot);
       return;
     }
 
@@ -260,36 +293,40 @@ export function convertChaldeaTeam(
     target = Math.min(3, Math.max(1, (action.options?.enemyTarget ?? 0) + 1));
     const attacks = action.attacks ?? [];
     attacks.forEach((attack, index) => {
-      const attackSlot = frontline[attack.svt] ?? attack.svt;
+      const attackSlot = frontline.slotAt(attack.svt);
       if (attack.isTD) {
+        const svtId = attackSlot === undefined ? undefined : formation[attackSlot]?.svtId;
+        const npId = attackSlot === undefined ? undefined : formation[attackSlot]?.npId;
+        const noblePhantasm = svtId === undefined ? undefined : secondaryCatalog[svtId]?.noblePhantasms
+          ?.find((candidate) => candidate.id === npId);
         pushAction({
           kind: 'attack',
-          title: `${slotName(attackSlot)} · 宝具`,
+          title: `${slotName(attackSlot ?? attack.svt)} · ${noblePhantasm?.name ?? '宝具'}`,
           detail: `宝具释放卡序：${index + 1}`,
           icon: 'skill_00400',
           memberSlot: attackSlot,
         });
-        current.npPositions[attackSlot] = Math.min(3, index + 1) as NpPosition;
+        if (attackSlot !== undefined) {
+          current.npPositions[attackSlot] = Math.min(3, index + 1) as NpPosition;
+          frontline.applyEffects(attackSlot, noblePhantasm?.plannedEffects);
+        }
         return;
       }
       const type = cardTypes[attack.cardType];
-      if (type && attack.card >= 0) current.cards.push({ slot: attackSlot, type, deckIndex: attack.card });
+      if (type && attack.card >= 0 && attackSlot !== undefined) current.cards.push({ slot: attackSlot, type, deckIndex: attack.card });
     });
+    frontline.endTurn();
     turnEntries.push({ turn: closeTurn(current), target });
     current = { actions: [], npPositions: {}, cards: [] };
   });
-  if (current.actions.length || current.cards.length) turnEntries.push({ turn: closeTurn(current), target });
+  if (current.actions.length || current.cards.length) {
+    frontline.endTurn();
+    turnEntries.push({ turn: closeTurn(current), target });
+  }
+  warnings.push(...frontline.diagnostics);
 
-  const warnings: string[] = [];
   const skillActions = turnEntries.flatMap((entry) => entry.turn.actions).filter((action) => action.kind === 'skill');
-  const skillDefinition = (action: JobAction) => {
-    const svtId = action.memberSlot === undefined ? undefined : formation[action.memberSlot]?.svtId;
-    return svtId === undefined ? undefined : secondaryCatalog[svtId]?.skills
-      .filter((skill) => skill.num === (action.skill ?? 0) + 1)
-      .reduce<SecondarySkill | undefined>((selected, skill) => (
-        !selected || (skill.priority ?? 0) > (selected.priority ?? 0) ? skill : selected
-      ), undefined);
-  };
+  const skillDefinition = (action: JobAction) => skillDefinitionForSlot(action.memberSlot, action.skill ?? 0);
   const setSecondary = (action: JobAction, selection: SelectedSkillOption) => {
     action.secondarySelection = selection;
     action.detail += ` · ${selection.label}`;
@@ -377,7 +414,7 @@ export function convertChaldeaTeam(
   const mysticCodeId = data.team?.mysticCode?.mysticCodeId;
   const orderedFrontline = formation.slice(0, 3).filter((entry) => entry.name.trim());
   const fallbackStrategy: FallbackStrategy = {
-    allowNp: true,
+    allowNp: false,
     servantOrder: orderedFrontline.map((entry) => entry.name),
     servantOrderSlots: orderedFrontline.map((entry) => entry.slot),
     cards: 'buster',

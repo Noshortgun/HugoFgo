@@ -3,10 +3,10 @@
   "region": "CN",
   "source": "https://api.atlasacademy.io",
   "version": {
-    "hash": "36f3b9",
-    "timestamp": 1795250448
+    "hash": "8cf1d4",
+    "timestamp": 1795846239
   },
-  "updatedAt": "2026-11-24T04:59:34.699Z",
+  "updatedAt": "2026-11-29T02:10:24.851Z",
   "counts": {
     "servants": 461,
     "equips": 2508,
@@ -35397,7 +35397,7 @@
     },
     "data/CN/atlas-nice-cn.json": {
       "size": 59751967,
-      "sha256": "e1a4c265ed9be201f76eafdbddf87aa6e3cd8e0983373bc1193ba663b28c3404",
+      "sha256": "19f4b457ffe288fa9605ce80ce572d9dd078ea8fb8178e52592cd80326169ced",
       "url": "https://api.atlasacademy.io/nice/CN/servant/search"
     },
     "data/CN/atlas-basic-cn.json": {
@@ -35432,8 +35432,8 @@
       "sha256": "d465c927e9784863f142ef72c9baa537b4a51a1b8e15a5ed17d79e52363e35f6"
     },
     "data/CN/assets/atlas/index.json": {
-      "size": 452301,
-      "sha256": "1eae7cfcd70ed7e5c247fd7a28d2d39924e8707a323ab9f7e4ef3afdb1dcee67"
+      "size": 488587,
+      "sha256": "a5b1db6d38d8a52ca6bfa64010a202763e4ecb780522186eb6b906e9b27eb52e"
     },
     "data/CN/assets/atlas/mystic/index.json": {
       "size": 21723,

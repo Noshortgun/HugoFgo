@@ -75,7 +75,7 @@ def check_classifications():
 
 
 def check_perception():
-    """双速感知的逐屏回放：29 屏开发/回归集 + 跨会话关键帧，覆盖覆盖层与第三张卡之后的动作安全。"""
+    """双速感知的逐屏回放：30 屏开发/回归集 + 跨会话关键帧，覆盖覆盖层与第三张卡之后的动作安全。"""
     temporary = TemporaryDirectory()
     perception = Perception(identity_root=Path(temporary.name))
     try:
@@ -198,6 +198,20 @@ def check_perception_identities():
         add_report('perception:identity:ciel-right-edge-orb', right_path, expected, actual, 'observe',
                    'SIFT 不足时 ORB 兜底，不降低匹配阈值', actual == expected)
 
+        phantom_np_path = ROOT / 'captures/2026-11-29/key/card-phantom-np-slots.png'
+        phantom_frame = Frame(image=phantom_np_path.read_bytes(), width=1280, height=720, captured_at=0.0)
+        perception.read(phantom_frame)
+        phantom_np = perception.read_fields(phantom_frame, ('np',))
+        actual = (phantom_np.field('np').value,
+                  [control.reason for control in phantom_np.controls if control.name.startswith('宝具卡')])
+        expected = ((30, 130, 30), ['np_slot:A', 'np_slot:B', 'np_slot:C'])
+        add_report('perception:np-candidates-read-gauge', phantom_np_path, expected, actual, 'observe',
+                   '宝具候选必须与同帧 NP 数值一起输出，供首次选卡过滤', actual == expected)
+        actual = [phantom_np.control(f'卡{index}').card.card_type for index in range(1, 6)]
+        expected = ['quick', 'buster', 'buster', 'arts', 'arts']
+        add_report('perception:command-type-icons', phantom_np_path, expected, actual, 'observe',
+                   '卡色只由迅击/力击/技击图标确认，不按颜色面积猜测', actual == expected)
+
         team_path = ROOT / 'captures/2026-11-25/key/team-ce-limit-break.png'
         team = perception.read(Frame(image=team_path.read_bytes(), width=1280, height=720, captured_at=0.0))
         actual = team.field('team_support_ce').value
@@ -262,6 +276,17 @@ def run_core_scenario(observations, times, plan, *, options=None):
     from executor.testing import run_scenario
 
     return run_scenario(observations, times, plan, options=options)
+
+
+def check_chaldea_auto_fill():
+    job_path = ROOT / 'jobs/哈贝特洛特、谜之代行者C.I.E.L、光之高扬斯卡娅.json'
+    completed = subprocess.run(
+        ['node', 'scripts/job-roundtrip.selftest.mjs'], cwd=ROOT,
+        capture_output=True, text=True, encoding='utf-8', timeout=30)
+    actual = (completed.stdout or completed.stderr).strip().splitlines()
+    detail = actual[-1] if actual else f'exit={completed.returncode}'
+    add_report('import:chaldea-planned-auto-fill', job_path, '作业转换回归通过', detail,
+               'observe', '74406、通用自我/他人退场、毅力、连续补位与特殊换位', completed.returncode == 0)
 
 
 def check_executor_core():
@@ -451,11 +476,12 @@ def check_command_card_batch():
     actions = [event.data for event in events.events if event.type == 'action']
     waiting = [event for event in events.events
                if event.type == 'warning' and event.data.get('reason') == 'card_batch_waiting']
-    unidentified = [control.card.servant_slot for control in flying.controls
-                    if control.card is not None and not control.card.noble_phantasm]
+    unidentified = [None if control.card is None else control.card.servant_slot
+                    for control in flying.controls
+                    if control.name.startswith('卡')]
     expected = ['攻击', '卡1', '宝具卡A', '卡4', '战斗跳过']
     ok = (result.reason == 'unknown_timeout' and [item['control'] for item in actions] == expected
-          and unidentified == [-1] * 5 and len(waiting) == 1)
+          and unidentified == [None] * 5 and len(waiting) == 1)
     add_report('executor:card-flying-identities-wait', flying_path, expected,
                [item['control'] for item in actions], 'tap',
                f'unidentified={unidentified}; waiting={len(waiting)}; reason={result.reason}', ok)
@@ -470,11 +496,13 @@ def check_command_card_batch():
     def live_hand(types):
         return Observation(base_page=BasePage.CARD, controls=(
             *(replace(initial.controls[index], card=CommandCardIdentity(0, card_type))
-              for index, card_type in enumerate(types)), live_np))
+              for index, card_type in enumerate(types)), live_np),
+            fields={'np': Field(FieldStatus.CONFIRMED, (100, 0, 0))})
 
     live_flying = Observation(base_page=BasePage.CARD, controls=(
         *(replace(initial.controls[index], card=CommandCardIdentity(-1, 'unknown'))
-          for index in range(5)), live_np))
+          for index in range(5)), live_np),
+        fields={'np': Field(FieldStatus.CONFIRMED, (100, 0, 0))})
     live_wrong = live_hand(('buster', 'arts', 'arts', 'arts', 'quick'))
     live_settled = live_hand(('buster', 'buster', 'arts', 'arts', 'quick'))
     result, _, events = run_core_scenario(
@@ -536,6 +564,20 @@ def check_command_card_batch():
     add_report('executor:card-batch-partial-drop-recovers-remaining', LOADING_IMAGE, expected,
                [item['control'] for item in actions], 'tap',
                f'recovered={recovered}; reason={result.reason}', ok, simulated_ocr=True)
+
+    np_recovery_turn = replace(np_turn, np_positions={0: 1}, attack=AttackPlan(mode='strategy', cards=()))
+    np_recovery_plan = replace(plan, waves=(replace(plan.waves[0], turns=(np_recovery_turn,)),))
+    result, device, events = run_core_scenario(
+        [battle, with_np, with_np, initial, animation, unknown, unknown],
+        [0.0, 0.1, 1.0, 2.9, 3.0, 3.1, 33.2], np_recovery_plan)
+    actions = [event.data for event in events.events if event.type == 'action']
+    expected = ['攻击', '宝具卡A', '卡1', '卡4', '卡1', '卡4', '战斗跳过']
+    recovered = [item['card_position'] for item in actions if item.get('batch_attempt') == 1]
+    ok = (result.reason == 'unknown_timeout' and [item['control'] for item in actions] == expected
+          and recovered == [2, 3])
+    add_report('executor:card-recovery-drops-submitted-np', LOADING_IMAGE, expected,
+               [item['control'] for item in actions], 'tap',
+               f'首位宝具已提交后不再要求它存在；recovered={recovered}', ok, simulated_ocr=True)
 
     result, device, events = run_core_scenario(
         [battle, initial, initial, remaining, remaining, remaining],
@@ -1088,12 +1130,15 @@ def check_strategy_executor():
         return Control(f'卡{index}', ControlKind.CARD, boxes[index - 1], True,
                        card=CommandCardIdentity(slot, card_type, crit_rate=10, affinity='neutral'))
 
+    def with_full_np(observation):
+        return observation.with_fields({'np': Field(FieldStatus.CONFIRMED, (100, 100, 100))})
+
     np_cards = (
         Control('宝具卡1', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A'),
         Control('宝具卡2', ControlKind.CARD, (545, 85, 725, 315), True, 'np_slot:B'),
     )
-    cards = Observation(base_page=BasePage.CARD, controls=(
-        *np_cards, *(command(index, (index - 1) % 3) for index in range(1, 6))))
+    cards = with_full_np(Observation(base_page=BasePage.CARD, controls=(
+        *np_cards, *(command(index, (index - 1) % 3) for index in range(1, 6)))))
     unknown = Observation(base_page=BasePage.UNKNOWN)
     plan = make_plan(TurnPlan(np_positions={1: 'auto'}))
     result, device, events = run_core_scenario(
@@ -1105,9 +1150,9 @@ def check_strategy_executor():
                expected, controls, 'tap', f'reason={result.reason}',
                result.reason == 'unknown_timeout' and controls == expected, simulated_ocr=True)
 
-    isolated_middle = Observation(base_page=BasePage.CARD, controls=(
+    isolated_middle = with_full_np(Observation(base_page=BasePage.CARD, controls=(
         Control('宝具卡1', ControlKind.CARD, (545, 85, 725, 315), True, 'np_slot:A'),
-        *(command(index, (index - 1) % 3) for index in range(1, 6))))
+        *(command(index, (index - 1) % 3) for index in range(1, 6)))))
     result, _, events = run_core_scenario(
         [battle(), battle(), isolated_middle, isolated_middle, isolated_middle, isolated_middle,
          isolated_middle, isolated_middle, unknown, unknown],
@@ -1133,8 +1178,40 @@ def check_strategy_executor():
                expected, controls, 'tap', f'reason={result.reason}; waited={waited}',
                result.reason == 'unknown_timeout' and waited and controls == expected, simulated_ocr=True)
 
-    obscured = Observation(base_page=BasePage.CARD, controls=(
-        *(replace(item, card=None) for item in effect_only.controls), isolated_middle.controls[0]))
+    result, _, events = run_core_scenario(
+        [battle(), battle(), isolated_middle, effect_only, effect_only, effect_only,
+         effect_only, effect_only, effect_only, unknown, unknown],
+        [0.0, 0.5, 0.6, 0.7, 1.2, 1.3, 1.8, 1.9, 2.4, 2.5, 32.5], plan)
+    controls = [event.data['control'] for event in events.events if event.type == 'action']
+    expected = '单帧宝具不得点击'
+    ok = (result.reason == 'unknown_timeout'
+          and not any(control.startswith('宝具卡') for control in controls))
+    add_report('strategy:executor-single-np-requires-two-frames',
+               ROOT / 'captures/2026-11-22/key/card-np-charge-light-effect.png',
+               expected, controls, 'tap', f'reason={result.reason}', ok, simulated_ocr=True)
+
+    gauge_candidates = Observation(base_page=BasePage.CARD, controls=(
+        Control('宝具卡1', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A'),
+        Control('宝具卡2', ControlKind.CARD, (545, 85, 725, 315), True, 'np_slot:B'),
+        Control('宝具卡3', ControlKind.CARD, (765, 100, 945, 330), True, 'np_slot:C'),
+        *(command(index, (index - 1) % 3) for index in range(1, 6))),
+        fields={'np': Field(FieldStatus.CONFIRMED, (30, 130, 30))})
+    gauge_plan = make_plan(TurnPlan(np_positions={1: 1}),
+                           FallbackStrategy(strategy_order=('cards', 'crit'), allow_np=True))
+    result, _, events = run_core_scenario(
+        [battle(), battle(), gauge_candidates, gauge_candidates, gauge_candidates, gauge_candidates,
+         gauge_candidates, gauge_candidates, unknown, unknown],
+        [0.0, 0.5, 0.6, 1.1, 1.2, 1.7, 1.8, 2.3, 2.4, 32.4], gauge_plan)
+    np_actions = [event.data['control'] for event in events.events
+                  if event.type == 'action' and event.data.get('noble_phantasm')]
+    expected = ['宝具卡2']
+    add_report('strategy:executor-np-requires-full-gauge',
+               ROOT / 'captures/2026-11-29/key/card-phantom-np-slots.png',
+               expected, np_actions, 'tap', f'reason={result.reason}',
+               result.reason == 'unknown_timeout' and np_actions == expected, simulated_ocr=True)
+
+    obscured = with_full_np(Observation(base_page=BasePage.CARD, controls=(
+        *(replace(item, card=None) for item in effect_only.controls), isolated_middle.controls[0])))
     result, _, events = run_core_scenario(
         [battle(), battle(), obscured, isolated_middle, unknown, unknown],
         [0.0, 0.5, 0.6, 0.7, 0.8, 30.8], plan)
@@ -1319,6 +1396,33 @@ def check_order_change_auto_fill():
                ('action_confirmation_timeout', 0), (result.reason, len(confirmed)), 'stop',
                '换后前排不符合预期时不得交换原始槽位映射',
                result.reason == 'action_confirmation_timeout' and not confirmed, simulated_ocr=True)
+
+    portrait_plan = ExecutionPlan(
+        mystic_id='default', enemy_count=3,
+        waves=(WavePlan(number=1, target=1, turns=(TurnPlan(actions=(
+            ActionPlan(kind='skill', title='退场', detail='', icon='', member_slot=0, skill=0),
+            ActionPlan(kind='skill', title='候补', detail='', icon='', member_slot=3, skill=0),
+        )),)),),
+        formation=formation)
+    initial = order_battle.with_fields({
+        'battle_servants': Field(FieldStatus.UNCERTAIN),
+        'battle_skill_slots': Field(FieldStatus.CONFIRMED, (-1, -1, -1)),
+    })
+    changed = order_battle.with_fields({
+        'battle_servants': Field(FieldStatus.UNCERTAIN),
+        'battle_skill_slots': Field(FieldStatus.CONFIRMED, (3, -1, 2)),
+    })
+    changed = replace(changed, controls=tuple(
+        replace(control, on_cooldown=True) if control.name == '从者1技能1' else control
+        for control in changed.controls))
+    result, _device, events = run_core_scenario(
+        [initial, animation, changed, changed, changed, changed, unknown, unknown],
+        [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 30.6], portrait_plan)
+    fills = [event.data for event in events.events if event.type == 'auto_fill_confirmed']
+    actual = [(item['out_slot'], item['in_slot'], item['evidence']) for item in fills]
+    add_report('executor:stable-skill-auto-fill', process_path, [(0, 3, 'stable_skill_match')],
+               actual, 'tap', f'reason={result.reason}; 仅首候补且位置技能图标稳定匹配',
+               result.reason == 'unknown_timeout' and actual == [(0, 3, 'stable_skill_match')])
 
 
 def check_executor_self_target():
@@ -2740,6 +2844,8 @@ def check_manual_key_frames():
             ('perception:np-digits-5-8-9', 'manual-w2-t1-cards-14.png', '2026-11-23',
              ('np',), (140, 59, 80)),
             ('perception:np-digit-6', 'card-np-12-94-60.png', '2026-11-23', ('np',), (12, 94, 60)),
+            ('perception:np-26-126-80', 'manual-w3-t1-cards-25.png', '2026-11-23',
+             ('np',), (26, 126, 80)),
             ('perception:np-cross-114-74-43', 'card-np-114-74-43.png', '2026-11-22',
              ('np',), (114, 74, 43)),
             ('perception:np-cross-154-89-43', 'card-np-154-89-43.png', '2026-11-22',
@@ -2873,6 +2979,7 @@ def run(output: Path, name_filter: str | None = None):
     check_classifications()
     check_perception()
     check_perception_identities()
+    check_chaldea_auto_fill()
     check_executor_core()
     check_manual_key_frames()
     check_command_card_batch()

@@ -5,6 +5,7 @@ import AppIcon from './AppIcon.vue';
 import OrderChangeDialog from './OrderChangeDialog.vue';
 import { skillIcons, spellIcons } from '../data';
 import { servantLabel } from '../servantLabel';
+import { PlannedFrontline } from '../plannedFrontline';
 
 const props = defineProps<{ members: Servant[]; mystic: MysticCode; savedState: string | null; importWarnings?: string[]; strategyDirty?: boolean; saving?: boolean }>();
 const warningsVisible = ref(true);
@@ -42,30 +43,45 @@ const nextId = ref(1);
 const slotKey = computed(() => `${wave.value}-${turn.value}`);
 const actions = computed(() => actionsBySlot.value[slotKey.value] || []);
 const target = computed({ get: () => targetByWave.value[wave.value] ?? (enemyCount.value === 6 ? 6 : 3), set: (value: number) => { targetByWave.value[wave.value] = value; } });
-const baseFrontline = computed(() => props.members.slice(0, 3));
-const frontlineSlots = computed<Servant[]>(() => {
-  const ids = baseFrontline.value.map((member) => member.memberInstanceId);
-  Object.keys(actionsBySlot.value)
-    .map((key) => {
-      const [waveNumber, turnNumber] = key.split('-').map(Number);
-      return { key, waveNumber, turnNumber };
-    })
+const plannedFrontline = computed(() => {
+  const plan = new PlannedFrontline([0, 1, 2], [3, 4, 5]);
+  const memberSlot = (id?: string) => props.members.findIndex((member) => member.memberInstanceId === id);
+  Array.from({ length: waveCount.value }, (_, waveIndex) => (
+    Array.from({ length: turnCountByWave.value[waveIndex + 1] ?? 1 }, (_, turnIndex) => ({
+      waveNumber: waveIndex + 1,
+      turnNumber: turnIndex + 1,
+    }))
+  )).flat()
+    .map(({ waveNumber, turnNumber }) => ({ key: `${waveNumber}-${turnNumber}`, waveNumber, turnNumber }))
     .sort((left, right) => left.waveNumber - right.waveNumber || left.turnNumber - right.turnNumber)
     .forEach(({ key, waveNumber, turnNumber }) => {
       if (waveNumber > wave.value || (waveNumber === wave.value && turnNumber > turn.value)) return;
       const list = [...(actionsBySlot.value[key] || [])].sort((left, right) => left.id - right.id);
       list.forEach((action) => {
-        if (action.kind !== 'orderChange' || !action.swapOutMemberInstanceId || !action.swapInMemberInstanceId) return;
-        const index = ids.indexOf(action.swapOutMemberInstanceId);
-        if (index !== -1) ids[index] = action.swapInMemberInstanceId;
+        if (action.kind === 'orderChange') {
+          plan.orderChange(memberSlot(action.swapOutMemberInstanceId), memberSlot(action.swapInMemberInstanceId));
+          return;
+        }
+        if (action.kind !== 'skill' && action.kind !== 'attack') return;
+        const slot = memberSlot(action.memberInstanceId);
+        const member = props.members[slot];
+        if (slot < 0 || !member) return;
+        const effects = action.kind === 'skill'
+          ? member.skills[action.skill ?? -1]?.plannedEffects
+          : member.noblePhantasm?.plannedEffects;
+        plan.applyEffects(slot, effects, memberSlot(action.playerTarget));
       });
+      if (waveNumber < wave.value || (waveNumber === wave.value && turnNumber < turn.value)) plan.endTurn();
     });
-  return ids
-    .map((id) => props.members.find((member) => member.memberInstanceId === id))
-    .filter((member): member is Servant => member !== undefined);
+  return plan;
 });
+const frontlineSlots = computed<Servant[]>(() => [0, 1, 2]
+  .map((position) => plannedFrontline.value.slotAt(position))
+  .map((slot) => props.members[slot ?? -1])
+  .filter((member): member is Servant => member !== undefined));
 const frontline = computed(() => frontlineSlots.value);
-const backline = computed(() => props.members.filter((member) => !frontline.value.some((front) => front.memberInstanceId === member.memberInstanceId)));
+const backline = computed(() => plannedFrontline.value.reserveSlots.map((slot) => props.members[slot]).filter((member): member is Servant => Boolean(member)));
+const frontlineDiagnostics = computed(() => plannedFrontline.value.diagnostics);
 function dialogueLabel(member: Servant) {
   return member.empty ? '不限制（任意从者）' : servantLabel(member);
 }
@@ -481,6 +497,7 @@ defineExpose({ getSnapshot: captureState, markSaved });
     <section class="plan-shell">
       <header class="plan-header"><div><span class="plan-kicker">BATTLE PROGRAM</span><h2>操作序列</h2><p>默认每面一个回合，需要时可在右侧增加回合。</p></div><div class="plan-header-right"><span class="plan-save-status" :class="{ dirty }"><AppIcon :name="dirty ? 'edit' : 'check'" :size="14" />{{ dirty ? '有未保存修改' : '已保存' }}</span><button class="reset-plan-button" :disabled="!dirty" title="恢复到最近保存的操作序列与选卡策略" @click="resetPlan">重置</button><button class="save-plan-button" :disabled="!dirty || props.saving" @click="savePlan"><AppIcon name="check" :size="14" /> {{ props.saving ? '保存中…' : '保存' }}</button><button title="关闭" @click="emit('close')"><AppIcon name="close" /></button></div></header>
       <div v-if="props.importWarnings?.length && warningsVisible" class="plan-import-warnings"><AppIcon name="edit" :size="15" /><div><strong>导入时有 {{ props.importWarnings.length }} 处需要留意</strong><ul><li v-for="(warning, index) in props.importWarnings" :key="index">{{ warning }}</li></ul></div><button title="关闭提示" @click="warningsVisible = false"><AppIcon name="close" :size="14" /></button></div>
+      <div v-if="frontlineDiagnostics.length" class="plan-import-warnings" role="alert"><AppIcon name="edit" :size="15" /><div><strong>计划前排需要人工核对</strong><ul><li v-for="(diagnostic, index) in frontlineDiagnostics" :key="index">{{ diagnostic }}</li></ul><small>这里仅按图库效果预览；实际退场与补位仍由执行器通过画面确认。</small></div></div>
       <div v-if="editWarning" class="plan-import-warnings" role="alert"><AppIcon name="edit" :size="15" /><div><strong>{{ editWarning }}</strong></div><button title="关闭提示" @click="editWarning = ''"><AppIcon name="close" :size="14" /></button></div>
       <div v-if="emptyReferenceActions.length || emptyNpReferences.length" class="plan-import-warnings plan-capability-warning" role="alert"><AppIcon name="edit" :size="15" /><div><strong>空槽位不能承载固定技能、宝具、卡序或从者优先级</strong><p>{{ emptyReferenceActions.map((entry) => `第 ${entry.waveNumber} 面 · 回合 ${entry.turnNumber}：${entry.action.title}`).join('；') }}</p><p v-if="emptyNpReferences.length">{{ emptyNpReferences.map((entry) => `第 ${entry.waveNumber} 面 · 回合 ${entry.turnNumber}：宝具卡序`).join('；') }}</p><small>引用已保留。换人和己方技能目标可以指向空槽，其余引用请为对应槽位重新选择从者或删除后再战斗。</small></div></div>
       <div class="plan-wave-row"><div class="plan-wave-tabs" :style="{ gridTemplateColumns: `repeat(${waveCount}, minmax(120px, 1fr))` }"><button v-for="item in waveNumbers" :key="item" :class="{ active: wave === item }" @click="selectWave(item)"><span>BATTLE {{ item }}/{{ waveCount }}</span><strong>第 {{ item }} 面</strong><small>{{ turnCountByWave[item] }} 个回合</small></button></div><div class="plan-wave-controls"><button :disabled="waveCount >= 3" title="游戏关卡最多三面" @click="addWave"><AppIcon name="plus" :size="12" /> 增加一面</button><button :disabled="waveCount <= 1" title="游戏关卡最少一面" @click="removeWave">删除最后一面</button></div></div>

@@ -638,9 +638,9 @@ async function importFromLink() {
   try {
     const id = parseChaldeaRef(importSource.value);
     const [catalog, team] = await Promise.all([loadChaldeaCatalog(), fetchChaldeaTeam(id)]);
-    const hasSecondary = Boolean(team.data.delegate?.skillActSelectSelections?.length || team.data.delegate?.tdTypeChanges?.length);
-    const secondaryCatalog = hasSecondary ? await loadSecondaryCatalog() : {};
-    loadJob(convertChaldeaTeam(team, catalog, equipsById.value, secondaryCatalog));
+    const secondaryCatalog = await loadSecondaryCatalog();
+    const mystic = lookupMysticCodes.value.find((item) => item.id === `atlas-${team.data.team?.mysticCode?.mysticCodeId}`);
+    loadJob(convertChaldeaTeam(team, catalog, equipsById.value, secondaryCatalog, mystic?.skillTargets));
   } catch (error) {
     jobMessage.value = error instanceof Error ? error.message : '读取作业失败';
   } finally {

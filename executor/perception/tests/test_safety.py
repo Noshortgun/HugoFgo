@@ -66,6 +66,15 @@ class SafetyTest(unittest.TestCase):
         for name in ('攻击', '战斗菜单', '令咒', '从者1技能1', '敌方1', '御主技能3'):
             self.assertTrue(observation.control(name).actionable, name)
 
+    def test_live_battle_hud_supports_skill_confirmation_and_retry(self) -> None:
+        observation = self.read('captures/2026-11-29/key/battle-skill-unconfirmed-hud.png')
+
+        self.assertEqual('battle', observation.base_page.value)
+        self.assertEqual(frozenset(), observation.variants)
+        for name in ('攻击', '战斗菜单', '御主技能', '从者1技能2'):
+            self.assertTrue(observation.control(name).actionable, name)
+        self.assertFalse(observation.control('从者1技能2').on_cooldown)
+
     def test_modal_overlay_hides_base_controls(self) -> None:
         observation = self.read('captures/2026-11-20/key/70-command-spell-open.png')
 
@@ -122,6 +131,14 @@ class SafetyTest(unittest.TestCase):
             x1, y1, x2, y2 = control.box
             self.assertLessEqual(abs((x2 - x1) - (command[2] - command[0])), 60, control.name)
             self.assertLessEqual(abs((y2 - y1) - (command[3] - command[1])), 60, control.name)
+
+    def test_np_candidates_include_the_same_frame_gauge(self) -> None:
+        frame = load_frame('captures/2026-11-29/key/card-phantom-np-slots.png')
+        self.perception.read(frame)
+        observation = self.perception.read_fields(frame, ('np',))
+
+        self.assertEqual('card', observation.base_page.value)
+        self.assertEqual((30, 130, 30), observation.field('np').value)
 
     def test_holdout_findings(self) -> None:
         glow = self.read('captures/2026-11-21/key/card-np-blue-glow.png')

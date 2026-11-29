@@ -1,0 +1,63 @@
+{
+  "servants": [
+    {
+      "id": 404200,
+      "skills": [
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00600.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00305.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00403.png"
+        }
+      ]
+    },
+    {
+      "id": 500800,
+      "skills": [
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00300.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00403.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00306.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00403.png"
+        }
+      ]
+    },
+    {
+      "id": 604200,
+      "skills": [
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00601.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00301.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00306.png"
+        }
+      ]
+    },
+    {
+      "id": 2300900,
+      "skills": [
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00607.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00315.png"
+        },
+        {
+          "icon": "/data/CN/assets/atlas/skills/skill_00703.png"
+        }
+      ]
+    }
+  ]
+}

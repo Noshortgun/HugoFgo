@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { fetchResourceJson, resourceRegion, resourceUrl, type Region } from './resources';
 import type { MysticCode, SkillSecondarySelection, SkillTarget } from './types';
+import type { PlannedFrontlineEffect } from './plannedFrontline';
 
 export interface AtlasSkill {
   id?: number;
@@ -9,6 +10,7 @@ export interface AtlasSkill {
   icon: string | null;
   target?: SkillTarget;
   secondarySelection?: SkillSecondarySelection;
+  plannedEffects?: PlannedFrontlineEffect[];
   condLimitCount?: number;
   condQuestId?: number;
   condQuestPhase?: number;
@@ -19,6 +21,7 @@ export interface AtlasNoblePhantasm {
   id: number;
   name: string;
   card: string;
+  plannedEffects?: PlannedFrontlineEffect[];
   priority?: number;
   condLimitCount?: number;
 }

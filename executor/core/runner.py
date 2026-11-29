@@ -320,6 +320,7 @@ class Runner:
         self.order_stage: str | None = None
         self.pending_swap: tuple[int, int] | None = None
         self.pending_frontline: tuple[int, ...] | None = None
+        self.pending_skill_fill: tuple[int, ...] | None = None
         self.spell_action: ActionPlan | None = None
         self.pending_spell_action = False
         self.spell_stage: str | None = None
@@ -897,6 +898,36 @@ class Runner:
                       if members.get(slot) is not None and members[slot].name.strip()]
         return tuple(slot for _position, slot, _anchor in sorted(positioned, key=rank))
 
+    def confirm_skill_auto_fill(self, observation: Observation, now: float, successor: int) -> bool:
+        if not self.reserve_slots or self.reserve_slots[0] != successor:
+            return False
+        field = observation.field('battle_skill_slots')
+        if field is None or not field.usable:
+            return self.pending_skill_fill is not None
+        observed = field.value
+        if not isinstance(observed, tuple) or len(observed) != 3 \
+                or any(not isinstance(slot, int) for slot in observed):
+            return False
+        matches = [index for index, slot in enumerate(observed) if slot == successor]
+        if len(matches) != 1 or any(slot >= 0 and slot != self.active_slots[index]
+                                    for index, slot in enumerate(observed) if index != matches[0]):
+            self.pending_skill_fill = None
+            return False
+        if self.pending_skill_fill != observed:
+            self.pending_skill_fill = observed
+            self.emit('warning', now, reason='auto_fill_waiting', evidence='skill_match_waiting')
+            return True
+        position = matches[0]
+        out_slot = self.active_slots[position]
+        self.active_slots[position] = successor
+        self.reserve_slots.pop(0)
+        self.pending_skill_fill = None
+        self.deck.reset()
+        self.emit('auto_fill_confirmed', now, out_slot=out_slot, in_slot=successor,
+                  frontline_position=position + 1, active_slots=tuple(self.active_slots),
+                  reserve_slots=tuple(self.reserve_slots), evidence='stable_skill_match')
+        return True
+
     def confirm_auto_fill(self, observation: Observation, now: float) -> bool:
         if self.pending_swap is not None or not self.battle_ready(observation):
             self.pending_frontline = None
@@ -1008,7 +1039,7 @@ class Runner:
             self.wait_for_job_action(now, skill=True)
         return True, None
 
-    def handle_battle(self, observation: Observation, now: float) -> RunResult | None:
+    def handle_battle(self, observation: Observation, now: float, frame: Frame | None = None) -> RunResult | None:
         if self.fallback_mode:
             if self.tap_action(observation, '攻击', now):
                 self.attack_submitted_at = self.last_input_finished_at
@@ -1020,7 +1051,7 @@ class Runner:
             action = turn.actions[self.progress.action_index]
             if action.kind == 'attack':
                 self.progress.action_index += 1
-                return self.handle_battle(observation, now)
+                return self.handle_battle(observation, now, frame)
             if action.kind == 'spell':
                 if self.tap_action(observation, '令咒', now):
                     self.spell_action = action
@@ -1050,7 +1081,15 @@ class Runner:
                     self.pending_variant = None
                     self.pending_overlay = Overlay.MASTER_SKILLS
                 return None
-            if action.kind != 'skill' or action.member_slot not in self.active_slots:
+            if action.kind != 'skill':
+                self.emit('failed', now, reason='unsupported_action', action_kind=action.kind)
+                return self.result(RunStatus.STOPPED, 'unsupported_action')
+            if action.member_slot not in self.active_slots:
+                if frame is not None:
+                    observation = self.perception.read_fields(frame, ('battle_skill_slots',), timeout=self.options.page_timeout)
+                    self.record_observation(frame, observation)
+                    if self.confirm_skill_auto_fill(observation, now, action.member_slot):
+                        return None
                 self.emit('failed', now, reason='unsupported_action', action_kind=action.kind)
                 return self.result(RunStatus.STOPPED, 'unsupported_action')
             position = self.active_slots.index(action.member_slot) + 1
@@ -1195,10 +1234,24 @@ class Runner:
             return None
         return controls, selected_count + 1
 
+    def gauge_confirmed_np_cards(self, observation: Observation) -> Observation:
+        # 首次选卡必须验 NP；提交后宝具已扣 NP，恢复时不能再按满 NP 过滤。
+        if self.card_batch_controls:
+            return observation
+        if not any(control.reason.startswith('np_slot:') for control in observation.controls):
+            return observation
+        np_field = observation.field('np')
+        values = (np_field.value if np_field is not None and np_field.usable
+                  and isinstance(np_field.value, tuple) and len(np_field.value) == 3 else ())
+        return replace(observation, controls=tuple(
+            control for control in observation.controls
+            if not control.reason.startswith('np_slot:')
+            or (bool(values) and values['ABC'.index(control.reason.rsplit(':', 1)[-1])] >= 100)))
+
     def stable_np_cards(self, observation: Observation) -> Observation:
         present = frozenset(control.reason.split(':', 1)[-1] for control in observation.controls
                             if control.reason.startswith('np_slot:'))
-        if len(present) < 2:
+        if not present:
             self.np_slots_previous = present
             return observation
         stable = present & self.np_slots_previous if self.np_slots_previous is not None else frozenset()
@@ -1264,6 +1317,7 @@ class Runner:
                       wave=self.progress.wave, turn=self.progress.turn, **warning.data)
 
     def handle_card(self, observation: Observation, now: float) -> RunResult | None:
+        observation = self.gauge_confirmed_np_cards(observation)
         observation = self.stable_np_cards(observation)
         observation, np_mapping_diagnostic = positioned_np_cards(
             observation, self.active_slots, self.plan.formation)
@@ -1289,15 +1343,15 @@ class Runner:
                               message='指令卡身份与颜色持续不稳定')
                     return self.result(RunStatus.STOPPED, 'fallback_cards_unavailable')
                 observation = voted
+        if self.card_recovery_used:
+            remaining = self.remaining_card_controls(observation)
+            if remaining is not None:
+                controls, start_position = remaining
+                self.submit_card_batch(observation, controls, now, recovery=True,
+                                       start_position=start_position)
+                return None
         if not complete_normal_hand(observation):
             self.card_selection_since = None
-            if self.card_recovery_used:
-                remaining = self.remaining_card_controls(observation)
-                if remaining is not None:
-                    controls, start_position = remaining
-                    self.submit_card_batch(observation, controls, now, recovery=True,
-                                           start_position=start_position)
-                    return None
             if self.card_confirmation_since is None:
                 self.card_confirmation_since = now
                 self.emit('warning', now, reason='card_batch_waiting',
@@ -1571,6 +1625,10 @@ class Runner:
                                               and control.card.crit_rate is None
                                               for control in observation.controls):
                 observation = self.perception.read_fields(frame, ('crit',), timeout=self.options.page_timeout)
+                self.record_observation(frame, observation)
+            if (page is BasePage.CARD and not self.card_batch_controls
+                    and any(control.reason.startswith('np_slot:') for control in observation.controls)):
+                observation = self.perception.read_fields(frame, ('np',), timeout=self.options.page_timeout)
                 self.record_observation(frame, observation)
             if page is not BasePage.AP_RECOVERY:
                 self.recovery_scrolled = False
@@ -1897,6 +1955,8 @@ class Runner:
                     self.last_attack_skip_at = None
                     self.card_recovery_used = False
                     self.card_recovery_reading = False
+                    self.card_batch_controls = ()
+                    self.np_slots_previous = None
                     self.skill_confirmation = None
                     self.skill_cooldown_since = None
                     self.skill_available_since = None
@@ -1913,6 +1973,7 @@ class Runner:
                         self.priority_anchors = [slot if slot in specified else None
                                                  for slot in self.active_slots]
                         self.pending_frontline = None
+                        self.pending_skill_fill = None
                         self.run_settled = False
                         self.starting_next_run = False
                         self.result_seen = False
@@ -2007,7 +2068,7 @@ class Runner:
                     self.target_selection_since = None
                     self.wait_for_job_action(now, skill=True)
             elif page is BasePage.BATTLE:
-                result = self.handle_battle(observation, now)
+                result = self.handle_battle(observation, now, frame)
                 if result is not None:
                     return result
             elif page is BasePage.CARD:

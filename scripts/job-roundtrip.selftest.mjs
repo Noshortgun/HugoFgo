@@ -7,7 +7,7 @@ import jobSchema from '../schemas/job-v1.schema.json' with { type: 'json' };
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = await build({
   stdin: {
-    contents: "export * from './src/job.ts'; export { emptyServant, team, mysticCodes } from './src/data.ts'; export { dedupeJobDiagnostics, inspectUnsupportedJob } from './src/jobValidation.ts'; export { frontlineEntries, normalizeServantOrder } from './src/servantOrder.ts'; export { convertChaldeaTeam } from './src/chaldea.ts';",
+    contents: "export * from './src/job.ts'; export { emptyServant, team, mysticCodes } from './src/data.ts'; export { dedupeJobDiagnostics, inspectUnsupportedJob } from './src/jobValidation.ts'; export { frontlineEntries, normalizeServantOrder } from './src/servantOrder.ts'; export { convertChaldeaTeam } from './src/chaldea.ts'; export { PlannedFrontline } from './src/plannedFrontline.ts';",
     resolveDir: root,
     sourcefile: 'job-roundtrip.ts',
     loader: 'ts',
@@ -427,4 +427,301 @@ assert.throws(() => jobModule.convertChaldeaTeam({
   2501100: { id: 2501100, skills: [{ num: 1, secondarySelection: { type: 'selectAddInfo', label: '耗星', options: [{ value: 0, label: '不消耗' }, { value: 1, label: '消耗10个' }] } }] },
 }), /缺少有效的技能追加选择/, 'Chaldea 空选择不得静默改成第 0 项');
 
-console.log('作业加载与保存往返自检通过（含空槽归一、非法引用保留、六槽导出与既有格式回归）');
+const autoFillSource = jobModule.parseJobFile(fs.readFileSync(
+  new URL('../jobs/哈贝特洛特、谜之代行者C.I.E.L、光之高扬斯卡娅.json', import.meta.url), 'utf8',
+));
+const toChaldeaServant = (entry) => ({
+  svtId: entry.svtId,
+  limitCount: entry.limitCount,
+  tdId: entry.npId,
+  ...(entry.support ? { supportType: 'friend' } : {}),
+});
+const autoFillTeam = {
+  id: autoFillSource.provenance.teamId,
+  questId: autoFillSource.provenance.questId,
+  data: {
+    team: {
+      mysticCode: { mysticCodeId: 40 },
+      onFieldSvts: autoFillSource.formation.slice(0, 3).map(toChaldeaServant),
+      backupSvts: autoFillSource.formation.slice(3).map((entry) => entry.svtId === undefined ? null : toChaldeaServant(entry)),
+    },
+    actions: autoFillSource.provenance.actions,
+    delegate: autoFillSource.provenance.delegate,
+  },
+};
+const autoFillCatalog = Object.fromEntries(autoFillSource.formation.filter((entry) => entry.svtId !== undefined)
+  .map((entry) => [entry.svtId, { id: entry.svtId, name: entry.name, classLabel: entry.role }]));
+const autoFillConverted = jobModule.convertChaldeaTeam(autoFillTeam, autoFillCatalog, undefined, {
+  404200: { id: 404200, skills: [
+    { num: 1, name: '幸运的纺线 A', target: 'ally' },
+    { num: 2, name: '速缝的纺线 B', target: 'self' },
+    { num: 3, name: '新娘的守护者 EX', target: 'ally', plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'endTurn', rate: 5000 }] },
+  ] },
+  500800: { id: 500800, skills: [
+    { num: 1, name: '梦幻魅力 A', target: 'allAllies' },
+    { num: 2, name: '幻术 A', target: 'allAllies' },
+    { num: 2, name: '幻术 A+', target: 'allAllies', condQuestId: 94099421, priority: 2 },
+    { num: 3, name: '英雄塑造 EX', target: 'ally' },
+  ] },
+});
+assert.equal(autoFillConverted.strategy.allowNp, false, 'Chaldea 导入的补刀策略默认不得自动使用宝具');
+const replacementSkills = autoFillConverted.waves.slice(1).flatMap((wave) => wave.turns)
+  .flatMap((turn) => turn.actions).filter((action) => action.kind === 'skill' && action.memberSlot === 0);
+assert.deepEqual(replacementSkills.map((action) => action.memberSlot), [], '哈贝特洛特回合结束退场后不得继续接收位置 0 的技能');
+const merlinSkills = autoFillConverted.waves.slice(1).flatMap((wave) => wave.turns)
+  .flatMap((turn) => turn.actions).filter((action) => action.kind === 'skill' && action.memberSlot === 3);
+assert.deepEqual(merlinSkills.map((action) => ({ skill: action.skill, title: action.title })), [
+  { skill: 0, title: '梅林 · 梦幻魅力 A' },
+  { skill: 1, title: '梅林 · 幻术 A+' },
+  { skill: 2, title: '梅林 · 英雄塑造 EX' },
+], '第二面与第三面的位置 0 技能必须使用图库中梅林的真实技能名称与索引');
+assert.deepEqual(merlinSkills.map((action) => action.playerTargetSlot), [undefined, undefined, 1],
+  '补位后只保留单体己方技能目标；全体技能不得要求额外的目标选择');
+const habeSkills = autoFillConverted.waves[0].turns[0].actions.filter((action) => action.kind === 'skill');
+assert.equal(habeSkills[0].playerTargetSlot, undefined, '自身技能不得复制 Chaldea 模拟上下文中的 playerTarget');
+assert.equal(habeSkills[0].detail, '目标：自身', '自身技能必须显示真实目标类型');
+assert.equal(habeSkills[1].playerTargetSlot, 1, '单体己方技能必须保留并映射实际目标');
+const masterTargetConverted = jobModule.convertChaldeaTeam(autoFillTeam, autoFillCatalog, undefined, {
+  404200: { id: 404200, skills: [
+    { num: 2, name: '速缝的纺线 B', target: 'self' },
+    { num: 3, name: '新娘的守护者 EX', target: 'ally', plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'endTurn', rate: 5000 }] },
+  ] },
+}, ['ally', 'ally', 'ally']);
+const masterTarget = masterTargetConverted.waves[2].turns[0].actions.find((action) => action.kind === 'master');
+assert.equal(masterTarget.playerTargetSlot, 1, '御主单体技能必须按礼装图库保留目标，不能等待不存在的自动返回');
+assert.equal(masterTarget.detail, '目标：谜之代行者C.I.E.L', '御主技能目标必须映射到当前前排的 C.I.E.L');
+
+const plannedFrontline = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+assert.equal(plannedFrontline.orderChange(1, 3), true, '主动换人仍必须交换当前前排与候补');
+plannedFrontline.retreat(0);
+plannedFrontline.retreat(3);
+plannedFrontline.retreat(2);
+assert.deepEqual([0, 1, 2].map((position) => plannedFrontline.slotAt(position)), [1, 4, 5],
+  '主动换下者占据换入者的候补位置，连续补位必须按该当前顺序消费且不得重复');
+plannedFrontline.retreat(1);
+assert.equal(plannedFrontline.slotAt(0), undefined, '候补耗尽后必须保留不完整前排，不得复用已退场从者');
+assert.deepEqual(plannedFrontline.diagnostics, ['槽位 2 退场后没有可用候补，计划前排不完整'],
+  '候补不足必须形成可诊断状态');
+
+const arashConverted = jobModule.convertChaldeaTeam({
+  id: 1,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 201300, tdId: 201301 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }],
+    },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 2, isTD: true }] },
+      { type: 'skill', svt: 0, skill: 0, options: { playerTarget: 0 } },
+    ],
+  },
+}, {
+  201300: { id: 201300, name: '阿拉什', classLabel: 'Archer' },
+  900001: { id: 900001, name: '前排二', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+  900003: { id: 900003, name: '候补一', classLabel: '' },
+}, undefined, {
+  201300: { id: 201300, skills: [], noblePhantasms: [{
+    id: 201301, plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 }],
+  }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+const arashSuccessor = arashConverted.waves[1].turns[0].actions[0];
+assert.equal(arashSuccessor.memberSlot, 3, '阿拉什宝具的自我即死必须立即触发通用自动补位');
+assert.equal(arashSuccessor.playerTargetSlot, 3, '自我退场后指向原位置 0 的目标也必须映射到补位从者');
+assert.equal(arashSuccessor.title, '候补一 · 候补技能');
+
+const chenGongConverted = jobModule.convertChaldeaTeam({
+  id: 2,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 504400, tdId: 504401 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }],
+    },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 1, isTD: true }] },
+      { type: 'skill', svt: 1, skill: 0, options: { playerTarget: 1 } },
+    ],
+  },
+}, {
+  504400: { id: 504400, name: '陈宫', classLabel: 'Caster' },
+  900001: { id: 900001, name: '牺牲目标', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+  900003: { id: 900003, name: '候补一', classLabel: '' },
+}, undefined, {
+  504400: { id: 504400, skills: [], noblePhantasms: [{
+    id: 504401, plannedEffects: [{ kind: 'retreat', target: 'firstOtherAlly', timing: 'immediate', rate: 5000 }],
+  }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+assert.equal(chenGongConverted.waves[1].turns[0].actions[0].memberSlot, 3,
+  '陈宫宝具必须按实际作用对象移除首位其他前排，而不是移除陈宫或按从者 ID 特判');
+assert.equal(chenGongConverted.waves[0].turns[0].actions[0].memberSlot, 0, '使他人退场时行动者必须留在前排');
+
+const gutsSource = {
+  id: 3,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 504400, tdId: 504401 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }],
+    },
+    actions: [
+      { type: 'skill', svt: 1, skill: 0, options: { playerTarget: 1 } },
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 1, isTD: true }] },
+      { type: 'skill', svt: 1, skill: 0, options: { playerTarget: 1 } },
+    ],
+  },
+};
+const gutsCatalog = {
+  504400: { id: 504400, name: '陈宫', classLabel: 'Caster' },
+  900001: { id: 900001, name: '毅力目标', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+  900003: { id: 900003, name: '候补一', classLabel: '' },
+};
+const gutsConverted = jobModule.convertChaldeaTeam(gutsSource, gutsCatalog, undefined, {
+  504400: { id: 504400, skills: [], noblePhantasms: [{
+    id: 504401, plannedEffects: [{ kind: 'retreat', target: 'firstOtherAlly', timing: 'immediate', rate: 5000 }],
+  }] },
+  900001: { id: 900001, skills: [{ num: 1, name: '毅力', plannedEffects: [{ kind: 'guts', target: 'self', timing: 'immediate', rate: 1000, turns: 3, count: 1 }] }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+assert.equal(gutsConverted.waves[1].turns[0].actions[0].memberSlot, 1, '目标仍有毅力时不得推演退场与自动补位');
+
+const conditionalSource = { ...gutsSource, data: { ...gutsSource.data, actions: gutsSource.data.actions.slice(1) } };
+const conditionalConverted = jobModule.convertChaldeaTeam(conditionalSource, gutsCatalog, undefined, {
+  504400: { id: 504400, skills: [], noblePhantasms: [{
+    id: 504401, plannedEffects: [{ kind: 'retreat', target: 'firstOtherAlly', timing: 'immediate', rate: 5000, conditional: true }],
+  }] },
+  900001: { id: 900001, skills: [{ num: 1, name: '毅力', plannedEffects: [{ kind: 'guts', target: 'self', timing: 'immediate', rate: 1000, turns: 3, count: 1 }] }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+assert.equal(conditionalConverted.waves[1].turns[0].actions[0].memberSlot, 1,
+  '退场效果条件无法确认时不得推进计划前排');
+assert.ok(conditionalConverted.warnings?.some((warning) => warning.includes('无法确认退场')),
+  '源数据无法确认退场时必须保留作业并给出导入诊断');
+
+const specialSwap = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+specialSwap.moveToBack(0);
+assert.deepEqual([0, 1, 2].map((position) => specialSwap.slotAt(position)), [3, 1, 2],
+  '特殊换位必须让首位候补继承行动者位置，并把行动者放到候补队尾');
+specialSwap.orderChange(3, 0);
+assert.deepEqual([0, 1, 2].map((position) => specialSwap.slotAt(position)), [0, 1, 2],
+  '特殊换位后的主动换人必须使用最新前后排位置');
+
+const craneConverted = jobModule.convertChaldeaTeam({
+  id: 4,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 504600, tdId: 504601 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }],
+    },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 1, isTD: true }] },
+      { type: 'skill', svt: 0, skill: 0, options: { playerTarget: 0 } },
+    ],
+  },
+}, {
+  504600: { id: 504600, name: '克莱恩小姐', classLabel: 'Caster' },
+  900001: { id: 900001, name: '前排二', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+  900003: { id: 900003, name: '候补一', classLabel: '' },
+}, undefined, {
+  504600: { id: 504600, skills: [], noblePhantasms: [{
+    id: 504601, plannedEffects: [{ kind: 'moveToBack', target: 'self', timing: 'immediate', rate: 1000 }],
+  }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '候补技能' }] },
+});
+assert.equal(craneConverted.waves[1].turns[0].actions[0].memberSlot, 3,
+  '克莱恩小姐宝具的特殊换位必须复用同一套前后排推演');
+
+const multiRetreatConverted = jobModule.convertChaldeaTeam({
+  id: 5,
+  data: {
+    team: {
+      onFieldSvts: [{ svtId: 900000, tdId: 900009 }, { svtId: 900001 }, { svtId: 900002 }],
+      backupSvts: [{ svtId: 900003 }, { svtId: 900004 }],
+    },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 1, isTD: true }] },
+      { type: 'skill', svt: 1, skill: 0 },
+      { type: 'skill', svt: 2, skill: 0 },
+    ],
+  },
+}, Object.fromEntries([900000, 900001, 900002, 900003, 900004].map((id) => [id, { id, name: `从者${id}`, classLabel: '' }])), undefined, {
+  900000: { id: 900000, skills: [], noblePhantasms: [{
+    id: 900009, plannedEffects: [{ kind: 'retreat', target: 'otherAllies', timing: 'immediate', rate: 5000 }],
+  }] },
+  900003: { id: 900003, skills: [{ num: 1, name: '第一候补技能' }] },
+  900004: { id: 900004, skills: [{ num: 1, name: '第二候补技能' }] },
+});
+assert.deepEqual(multiRetreatConverted.waves[1].turns[0].actions.map((action) => action.memberSlot), [3, 4],
+  '多个退场对象必须按实际前排位置依次消费候补，且不得重复消费');
+
+const delayedRetreat = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+delayedRetreat.applyEffects(0, [{ kind: 'retreat', target: 'self', timing: 'endTurn', turns: 2, rate: 1000 }]);
+delayedRetreat.endTurn();
+assert.equal(delayedRetreat.slotAt(0), 0, '两回合后退场不得在第一回合提前补位');
+delayedRetreat.endTurn();
+assert.equal(delayedRetreat.slotAt(0), 3, '延迟回合耗尽后必须补位');
+
+const unknownRetreat = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+unknownRetreat.applyEffects(0, [{ kind: 'retreat', target: 'ally', timing: 'immediate', rate: 5000 }]);
+assert.equal(unknownRetreat.slotAt(0), 0, '无法确认退场对象时不得擅自移除行动者');
+assert.ok(unknownRetreat.diagnostics.some((diagnostic) => diagnostic.includes('无法确认退场对象')),
+  '无法确认退场对象必须形成诊断');
+
+const conditionalGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+conditionalGuts.applyEffects(0, [
+  { kind: 'guts', target: 'self', timing: 'immediate', turns: 1, count: 1, conditional: true },
+  { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
+]);
+assert.equal(conditionalGuts.slotAt(0), 0, '目标可能带有条件毅力时不得擅自推演退场');
+
+const unlimitedGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+unlimitedGuts.applyEffects(0, [
+  { kind: 'guts', target: 'self', timing: 'immediate', turns: 3, count: -1 },
+  { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
+]);
+assert.equal(unlimitedGuts.slotAt(0), 0, 'Atlas Count=-1 的不限次数毅力必须持续阻止退场推演');
+
+const missingEffectTarget = jobModule.convertChaldeaTeam({
+  id: 6,
+  data: {
+    team: { onFieldSvts: [{ svtId: 900000 }, { svtId: 900001 }, { svtId: 900002 }], backupSvts: [{ svtId: 900003 }] },
+    actions: [
+      { type: 'skill', svt: 0, skill: 0 },
+      { type: 'attack', attacks: [] },
+      { type: 'skill', svt: 0, skill: 1 },
+    ],
+  },
+}, Object.fromEntries([900000, 900001, 900002, 900003].map((id) => [id, { id, name: `从者${id}`, classLabel: '' }])), undefined, {
+  900000: { id: 900000, skills: [
+    { num: 1, plannedEffects: [{ kind: 'retreat', target: 'ally', timing: 'immediate', rate: 5000 }] },
+    { num: 2 },
+  ] },
+});
+assert.equal(missingEffectTarget.waves[1].turns[0].actions[0].memberSlot, 0,
+  '指定他人退场缺少明确目标时不得把默认显示目标误当成实际退场对象');
+assert.ok(missingEffectTarget.warnings?.some((warning) => warning.includes('无法确认退场对象')));
+
+const exhaustedNp = jobModule.convertChaldeaTeam({
+  id: 7,
+  data: {
+    team: { onFieldSvts: [{ svtId: 201300, tdId: 201301 }, { svtId: 900001 }, { svtId: 900002 }], backupSvts: [] },
+    actions: [
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 2, isTD: true }] },
+      { type: 'attack', attacks: [{ svt: 0, card: -1, cardType: 2, isTD: true }] },
+    ],
+  },
+}, {
+  201300: { id: 201300, name: '阿拉什', classLabel: 'Archer' },
+  900001: { id: 900001, name: '前排二', classLabel: '' },
+  900002: { id: 900002, name: '前排三', classLabel: '' },
+}, undefined, {
+  201300: { id: 201300, skills: [], noblePhantasms: [{ id: 201301, plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 }] }] },
+});
+assert.equal(exhaustedNp.waves[1].turns[0].actions[0].memberSlot, undefined,
+  '候补耗尽后不得把后续宝具重新归给已退场从者');
+assert.ok(exhaustedNp.warnings?.some((warning) => warning.includes('没有可用候补')));
+
+console.log('作业加载与保存往返自检通过（含空槽归一、非法引用保留、六槽导出与 Chaldea 自动补位）');

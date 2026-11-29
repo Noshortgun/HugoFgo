@@ -441,6 +441,10 @@ OVERLAY_CONTROLS: dict[Overlay, tuple[ControlSpec, ...]] = {
 # 从者技能槽内的三个技能图标（相对 1280×720 基准的绝对坐标）。
 SKILL_ICON_OFFSETS: tuple[int, ...] = (0, 87, 174)
 SKILL_ICON_BOX = (0, 548, 61, 610)
+BATTLE_SKILL_QUERY_Y = (550, 605)
+BATTLE_SKILL_TEMPLATE_SIZE = 52
+BATTLE_SKILL_MIN_SCORE = 0.35
+BATTLE_SKILL_MIN_MARGIN = 0.15
 # 技能冷却：灰化图标下方带「剩余 N」白字。按图标左缘向两侧扩一点搜索，只匹配「剩余」二字。
 # 实测：冷却中 0.72–1.00，可用图标 0.24–0.43。
 SKILL_COOLDOWN_THRESHOLD = 0.6
@@ -489,15 +493,9 @@ COMMAND_SIFT_MIN_INLIERS = 30
 COMMAND_SIFT_MIN_MARGIN = 20
 COMMAND_SIFT_QUERY_OFFSETS = (-65, -20, 145, 200)
 COMMAND_PORTRAIT_QUERY_HEIGHT = 120
-COMMAND_TYPE_Y_OFFSETS = (85, 235)
-COMMAND_TYPE_MIN_PIXELS = 500
-COMMAND_TYPE_MIN_SATURATION = 120
-COMMAND_TYPE_MIN_VALUE = 90
-COMMAND_CARD_HUES = {
-    'buster': ((0, 12), (168, 180)),
-    'quick': ((35, 90),),
-    'arts': ((90, 140),),
-}
+COMMAND_TYPE_QUERY_OFFSETS = (110, 20, 190, 145)
+COMMAND_TYPE_THRESHOLD = 0.80
+COMMAND_TYPE_MIN_MARGIN = 0.15
 COMMAND_SUPPORT_THRESHOLD = 0.70
 COMMAND_SUPPORT_FALLBACK_THRESHOLD = 0.58
 COMMAND_SUPPORT_QUERY_OFFSETS = (-25, 85, 30, 190)
@@ -513,6 +511,7 @@ FIELD_PAGES: dict[str, frozenset[BasePage]] = {
     'turn': frozenset({BasePage.BATTLE, BasePage.CARD}),
     'np': frozenset({BasePage.BATTLE, BasePage.CARD}),
     'battle_servants': frozenset({BasePage.BATTLE}),
+    'battle_skill_slots': frozenset({BasePage.BATTLE}),
     'crit': frozenset({BasePage.CARD}),
     'enemies': frozenset({BasePage.BATTLE, BasePage.CARD}),
     'ap': frozenset({BasePage.AP_RECOVERY}),

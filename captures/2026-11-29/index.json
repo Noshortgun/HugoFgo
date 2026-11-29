@@ -1,0 +1,73 @@
+{
+  "device": {
+    "serial": "emulator-5554",
+    "width": 1280,
+    "height": 720,
+    "density": 240
+  },
+  "capturedAt": "2026-11-29",
+  "source": "scrcpy 实机故障 logs/farm/run-1795920875398-39064/failure.bgr24",
+  "keyFrames": [
+    {
+      "file": "key/battle-skill-unconfirmed-hud.png",
+      "state": "哈贝特洛特二技能点击及一次战斗跳过后，技能仍未进入冷却；普通战斗 HUD 可见",
+      "expectedObservation": {
+        "basePage": "battle",
+        "actionableControls": ["攻击", "战斗菜单", "御主技能", "从者1技能2"],
+        "skill2OnCooldown": false
+      },
+      "observedObservation": {
+        "basePage": "battle",
+        "battleChromeScoreBeforeFix": 0.4851,
+        "battleChromeThreshold": 0.6,
+        "battleReadyAfterTemplateFix": true
+      },
+      "match": true
+    },
+    {
+      "file": "key/battle-merlin-auto-fill.png",
+      "state": "第二面梅林已自动补入最左前排，但立绘身份字段不确定；改用技能图标确认",
+      "expectedObservation": {
+        "basePage": "battle",
+        "battleSkillSlots": [3, -1, 2]
+      },
+      "observedObservation": {
+        "battleSkillSlots": [3, -1, 2]
+      },
+      "match": true
+    },
+    {
+      "file": "key/battle-merlin-name-compressed.png",
+      "state": "第二面技能效果后的压缩帧；梅林由三个技能图标唯一匹配，不使用 OCR",
+      "expectedObservation": {
+        "battleSkillSlots": [3, -1, 2],
+        "minimumIconScore": 0.35,
+        "stableFramesRequired": 2
+      },
+      "observedObservation": {
+        "battleSkillSlots": [3, -1, 2]
+      },
+      "match": true
+    },
+    {
+      "file": "key/card-phantom-np-slots.png",
+      "source": "logs/farm/run-1795926103703-39064/card-batch-2-attempt-0.bgr24",
+      "state": "第二面技能标题特效覆盖宝具区域；实际 NP 为 30/130/30，三个宝具槽曾被全部误判为存在",
+      "expectedObservation": {
+        "basePage": "card",
+        "np": [30, 130, 30],
+        "npCandidateSlots": ["A", "B", "C"],
+        "firstSelectionNpSlots": ["B"],
+        "commandCardTypes": ["quick", "buster", "buster", "arts", "arts"]
+      },
+      "observedObservation": {
+        "basePage": "card",
+        "np": [30, 130, 30],
+        "npCandidateSlots": ["A", "B", "C"],
+        "firstSelectionNpSlots": ["B"],
+        "commandCardTypes": ["quick", "buster", "buster", "arts", "arts"]
+      },
+      "match": true
+    }
+  ]
+}

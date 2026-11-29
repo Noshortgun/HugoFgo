@@ -53,6 +53,14 @@ def observe(page: BasePage, *controls: Control) -> Observation:
         if (any(control.name == '攻击' and control.actionable for control in controls)
                 and not any(control.name == '战斗菜单' for control in controls)):
             controls = (*controls, button('战斗菜单', (1141, 162, 1245, 250)))
+    elif page is BasePage.CARD:
+        np_values = [0, 0, 0]
+        for control in controls:
+            if control.reason.startswith('np_slot:'):
+                index = 'ABC'.index(control.reason.rsplit(':', 1)[-1])
+                np_values[index] = 100
+        if any(np_values):
+            fields['np'] = Field(FieldStatus.CONFIRMED, tuple(np_values))
     elif page is BasePage.TEAM:
         fields = {
             'team_servants': Field(FieldStatus.CONFIRMED, (705000, 2, 3)),
@@ -87,7 +95,7 @@ def single_wave_plan(actions=(), np_positions=None) -> ExecutionPlan:
 def append_planned_turn_frames(observations: list[Observation], battle: Observation,
                                card: Observation, animation: Observation) -> None:
     observations.extend([battle, battle, animation, battle, battle])
-    observations.append(card)
+    observations.extend([card, card])
     observations.append(animation)
 
 
@@ -1233,6 +1241,49 @@ class RunnerTest(unittest.TestCase):
                 self.assertEqual('unsupported_action', result.reason)
                 self.assertFalse(any(event.type == 'auto_fill_confirmed' for event in events.events))
 
+    def test_stable_skill_match_confirms_only_the_next_first_reserve(self) -> None:
+        retreat = ActionPlan(kind='skill', title='自我退场', detail='', icon='', member_slot=0, skill=0)
+        successor = ActionPlan(kind='skill', title='候补技能', detail='', icon='', member_slot=3, skill=0)
+        base = single_wave_plan((retreat, successor))
+        plan = replace(base, formation=(*base.formation, FormationSlotPlan(slot=3, name='候补', svt_id=4)))
+        battle = observe(BasePage.BATTLE, button('攻击'),
+                         Control('从者1技能1', ControlKind.SKILL, (43, 548, 104, 610), True))
+        initial = battle.with_fields({
+            'battle_servants': Field(FieldStatus.UNCERTAIN),
+            'battle_skill_slots': Field(FieldStatus.CONFIRMED, (-1, -1, -1)),
+        })
+        changed = battle.with_fields({
+            'battle_servants': Field(FieldStatus.UNCERTAIN),
+            'battle_skill_slots': Field(FieldStatus.CONFIRMED, (3, -1, 2)),
+        })
+        animation = Observation(base_page=BasePage.BATTLE,
+                                variants=frozenset({Variant.BATTLE_ANIMATION}))
+        wrong_cards = observe(BasePage.CARD, *(command_card(index, 4) for index in range(1, 6)))
+        device, perception = scripted(
+            [initial, animation, changed, changed, animation, changed, changed, wrong_cards],
+            [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+        )
+        events = MemoryEventSink()
+
+        control = RunControl()
+
+        class StopAfterSuccessor(MemoryEventSink):
+            def emit(self, event):
+                super().emit(event)
+                if event.type == 'action' and event.data.get('action_index') == 1:
+                    control.stop()
+
+        events = StopAfterSuccessor()
+        result = run(plan, device, perception, events, control=control)
+
+        self.assertEqual('manual_stop', result.reason,
+                         [(event.type, dict(event.data)) for event in events.events])
+        fills = [event for event in events.events if event.type == 'auto_fill_confirmed']
+        self.assertEqual(1, len(fills))
+        self.assertEqual((0, 3, 1, 'stable_skill_match'),
+                         (fills[0].data['out_slot'], fills[0].data['in_slot'],
+                          fills[0].data['frontline_position'], fills[0].data['evidence']))
+
     def test_auto_fill_successor_inherits_strategy_priority(self) -> None:
         base = single_wave_plan()
         turn = replace(base.waves[0].turns[0], attack=AttackPlan(mode='strategy', cards=()))
@@ -2025,6 +2076,85 @@ class RunnerTest(unittest.TestCase):
         actions = [event.data['control'] for event in events.events if event.type == 'action']
         self.assertFalse(any(control.startswith('宝具卡') for control in actions))
 
+    def test_first_np_selection_requires_full_gauge_in_the_same_position(self) -> None:
+        base = single_wave_plan()
+        turn = replace(base.waves[0].turns[0], attack=None, np_positions={1: 1})
+        plan = replace(base, waves=(replace(base.waves[0], turns=(turn,)),),
+                       strategy=replace(base.strategy, allow_np=True))
+        battle = observe(BasePage.BATTLE, button('攻击'))
+        normal = [command_card(index, (index - 1) % 3) for index in range(1, 6)]
+        np_cards = (
+            Control('宝具卡1', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A'),
+            Control('宝具卡2', ControlKind.CARD, (545, 85, 725, 315), True, 'np_slot:B'),
+            Control('宝具卡3', ControlKind.CARD, (765, 100, 945, 330), True, 'np_slot:C'),
+        )
+        card = observe(BasePage.CARD, *normal, *np_cards).with_fields({
+            'np': Field(FieldStatus.CONFIRMED, (30, 130, 30)),
+        })
+        observations = [battle, battle, card, card, card, card, card, card,
+                        observe(BasePage.UNKNOWN), observe(BasePage.UNKNOWN)]
+        device, perception = scripted(
+            observations, [0.0, 0.5, 0.6, 1.1, 1.2, 1.7, 1.8, 2.3, 2.4, 32.4])
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertEqual('unknown_timeout', result.reason)
+        np_actions = [event.data['control'] for event in events.events
+                      if event.type == 'action' and event.data.get('noble_phantasm')]
+        self.assertEqual(['宝具卡2'], np_actions)
+
+    def test_np_gauge_is_rechecked_on_the_next_turn(self) -> None:
+        base = single_wave_plan()
+        turn = replace(base.waves[0].turns[0], attack=None, np_positions={0: 1})
+        plan = replace(base, waves=(replace(base.waves[0], turns=(turn, turn)),),
+                       strategy=replace(base.strategy, allow_np=True))
+        battle = observe(BasePage.BATTLE, button('攻击'))
+        next_battle = battle.with_fields({'turn': Field(FieldStatus.CONFIRMED, 2)})
+        normal = [command_card(index, (index - 1) % 3) for index in range(1, 6)]
+        np_card = Control('宝具卡1', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A')
+        first = observe(BasePage.CARD, *normal, np_card).with_fields({
+            'np': Field(FieldStatus.CONFIRMED, (100, 0, 0)),
+        })
+        second = observe(BasePage.CARD, *normal, np_card).with_fields({
+            'np': Field(FieldStatus.CONFIRMED, (30, 0, 0)),
+        })
+        animation = Observation(base_page=BasePage.BATTLE,
+                                variants=frozenset({Variant.BATTLE_ANIMATION}))
+        observations = [battle, battle, first, first, animation, next_battle, next_battle,
+                        second, second, second, observe(BasePage.UNKNOWN), observe(BasePage.UNKNOWN)]
+        times = [0.0, 0.5, 0.6, 1.1, 1.2, 1.3, 1.8, 1.9, 2.4, 2.5, 2.6, 32.6]
+        device, perception = scripted(observations, times)
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertEqual('unknown_timeout', result.reason)
+        np_actions = [(event.data['wave'], event.data['turn']) for event in events.events
+                      if event.type == 'action' and event.data.get('noble_phantasm')]
+        self.assertEqual([(1, 1)], np_actions)
+
+    def test_transient_single_np_slot_never_gets_clicked(self) -> None:
+        base = single_wave_plan()
+        turn = replace(base.waves[0].turns[0], attack=None, np_positions={0: 1})
+        plan = replace(base, waves=(replace(base.waves[0], turns=(turn,)),))
+        battle = observe(BasePage.BATTLE, button('攻击'))
+        normal = [command_card(index, (index - 1) % 3) for index in range(1, 6)]
+        false_np = Control('宝具卡1', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A')
+        effect = observe(BasePage.CARD, *normal, false_np)
+        settled = observe(BasePage.CARD, *normal)
+        observations = [battle, battle, effect, settled, settled, settled, settled, settled,
+                        observe(BasePage.UNKNOWN), observe(BasePage.UNKNOWN)]
+        times = [0.0, 0.5, 0.6, 0.7, 1.2, 1.3, 1.8, 1.9, 2.4, 32.5]
+        device, perception = scripted(observations, times)
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertEqual('unknown_timeout', result.reason)
+        actions = [event.data['control'] for event in events.events if event.type == 'action']
+        self.assertFalse(any(control.startswith('宝具卡') for control in actions))
+
     def test_card_batch_waits_for_complete_five_card_hand(self) -> None:
         base = single_wave_plan()
         turn = replace(base.waves[0].turns[0], attack=None, np_positions={1: 1})
@@ -2220,6 +2350,34 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(['卡2', '卡3'], [item['control'] for item in recovered])
         self.assertEqual([initial.controls[1].center[0] + 10, initial.controls[2].center[0] + 10],
                          [item['x'] for item in recovered])
+
+    def test_card_recovery_does_not_require_an_already_submitted_np(self) -> None:
+        battle = observe(BasePage.BATTLE, button('攻击'))
+        np_card = Control('宝具卡A', ControlKind.CARD, (330, 100, 510, 330), True, 'np_slot:A',
+                          card=CommandCardIdentity(servant_slot=0, card_type='arts', noble_phantasm=True))
+        initial = observe(BasePage.CARD, np_card, *(command_card(index, index - 1) for index in range(1, 6)))
+        remaining = observe(BasePage.CARD, *(command_card(index, index - 1) for index in range(1, 6)))
+        animation = Observation(base_page=BasePage.BATTLE,
+                                variants=frozenset({Variant.BATTLE_ANIMATION}))
+        device, perception = scripted(
+            [battle, initial, initial, remaining, animation,
+             observe(BasePage.UNKNOWN), observe(BasePage.UNKNOWN)],
+            [0.0, 0.1, 1.0, 3.8, 3.9, 4.0, 34.0],
+        )
+        base = single_wave_plan((ActionPlan(kind='attack', title='宝具', detail='', icon='', member_slot=0),),
+                                np_positions={0: 1})
+        plan = replace(base, waves=(replace(base.waves[0], turns=(
+            replace(base.waves[0].turns[0], attack=AttackPlan(mode='strategy', cards=())),)),))
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertEqual('unknown_timeout', result.reason,
+                         [(event.type, dict(event.data)) for event in events.events])
+        actions = [event.data for event in events.events if event.type == 'action']
+        self.assertEqual(['攻击', '宝具卡A', '卡1', '卡2', '卡1', '卡2', '战斗跳过'],
+                         [item['control'] for item in actions])
+        self.assertEqual([2, 3], [item['card_position'] for item in actions if item.get('batch_attempt') == 1])
 
     def test_card_batch_recovers_only_last_card_after_two_cards_took_effect(self) -> None:
         battle = observe(BasePage.BATTLE, button('攻击'))
@@ -2622,7 +2780,7 @@ class RunnerTest(unittest.TestCase):
         observations: list[Observation] = []
         append_planned_turn_frames(observations, battles[1, 1], card, animation)
         append_planned_turn_frames(observations, battles[2, 2], card, animation)
-        observations.extend([battles[2, 3], battles[2, 3], card, animation])
+        observations.extend([battles[2, 3], battles[2, 3], card, card, animation])
         append_planned_turn_frames(observations, battles[3, 4], card, animation)
         times = [index * 0.5 for index in range(len(observations))]
         observations.extend([observe(BasePage.UNKNOWN), observe(BasePage.UNKNOWN)])

@@ -16,7 +16,13 @@ from executor.perception.identity import CommandTemplate, default_identity_root
 from executor.domain import FormationSlotPlan
 from executor.perception.readiness import readiness_gaps
 from executor.perception.regions import cn
-from executor.perception.tests.fixtures import ROOT, isolated_perception, load_frame
+from executor.perception.tests.fixtures import ROOT, isolated_perception, load_frame, reject_ocr_imports
+
+
+def paste_buster_type_icon(image: np.ndarray) -> None:
+    patch = cv2.imdecode(np.fromfile(str(cn.TEMPLATE_DIR / 'command_buster.png'), dtype=np.uint8),
+                         cv2.IMREAD_COLOR)
+    image[540:590, 81:176] = patch
 
 
 class IdentityTest(unittest.TestCase):
@@ -192,6 +198,7 @@ class IdentityTest(unittest.TestCase):
         matcher._formation_slots = {(2300900, False): 0}
         image = np.zeros((720, 1280, 3), dtype=np.uint8)
         image[500:655, 46:211] = (0, 0, 255)
+        paste_buster_type_icon(image)
 
         with mock.patch.object(matcher, '_command_servant', return_value=2300900) as identify:
             card = matcher.command(image, (46, 415, 211, 655))
@@ -199,6 +206,21 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual((120, 165), identify.call_args.args[0].shape)
         self.assertEqual((0, 2300900, 'buster'),
                          (card.servant_slot, card.svt_id, card.card_type))
+
+    def test_command_color_without_a_type_icon_is_unreadable(self) -> None:
+        from executor.perception.identity import IdentityMatcher
+
+        matcher = IdentityMatcher()
+        matcher._command_templates = []
+        matcher._support_tag = None
+        matcher._formation_slots = {(2300900, False): 0}
+        image = np.zeros((720, 1280, 3), dtype=np.uint8)
+        image[500:655, 46:211] = (0, 0, 255)
+
+        with mock.patch.object(matcher, '_command_servant', return_value=2300900):
+            card = matcher.command(image, (46, 415, 211, 655))
+
+        self.assertIsNone(card)
 
     def test_command_falls_back_to_the_full_query_when_the_portrait_fails(self) -> None:
         from executor.perception.identity import IdentityMatcher
@@ -209,6 +231,7 @@ class IdentityTest(unittest.TestCase):
         matcher._formation_slots = {(2300900, False): 0}
         image = np.zeros((720, 1280, 3), dtype=np.uint8)
         image[500:655, 46:211] = (0, 0, 255)
+        paste_buster_type_icon(image)
 
         with mock.patch.object(matcher, '_command_servant', side_effect=[None, 2300900]) as identify:
             card = matcher.command(image, (46, 415, 211, 655))
@@ -241,6 +264,7 @@ class IdentityTest(unittest.TestCase):
         matcher._formation_slots = {(2300900, False): 0}
         image = np.zeros((720, 1280, 3), dtype=np.uint8)
         image[500:655, 46:211] = (0, 0, 255)
+        paste_buster_type_icon(image)
 
         with (mock.patch.object(matcher, '_command_servant', return_value=None),
               mock.patch.object(matcher, '_command_servant_orb', return_value=2300900) as identify):
@@ -309,6 +333,28 @@ class IdentityTest(unittest.TestCase):
         field = observation.field('battle_servants')
         self.assertTrue(field.usable)
         self.assertEqual((0, 1, 3), field.value)
+
+    def test_battle_skill_icons_identify_auto_fill_candidate_without_ocr(self) -> None:
+        perception = Perception(identity_root=ROOT / 'executor/perception/fixtures/identities/skill-auto-fill')
+        self.addCleanup(perception.close)
+        perception.bind_formation((
+            FormationSlotPlan(slot=0, name='哈贝特洛特', svt_id=404200),
+            FormationSlotPlan(slot=1, name='谜之代行者C.I.E.L', svt_id=2300900),
+            FormationSlotPlan(slot=2, name='光之高扬斯卡娅', svt_id=604200, support=True),
+            FormationSlotPlan(slot=3, name='梅林', svt_id=500800),
+        ))
+
+        for file in ('captures/2026-11-29/key/battle-merlin-auto-fill.png',
+                     'captures/2026-11-29/key/battle-merlin-name-compressed.png'):
+            with self.subTest(file=file), reject_ocr_imports() as imports:
+                frame = load_frame(file)
+                perception.read(frame)
+                observation = perception.read_fields(frame, ('battle_skill_slots',))
+
+                field = observation.field('battle_skill_slots')
+                self.assertTrue(field.usable)
+                self.assertEqual((3, -1, 2), field.value)
+                self.assertEqual([], imports)
 
     def test_battle_support_mismatch_is_uncertain_not_an_empty_slot(self) -> None:
         self.perception.bind_formation((
@@ -454,7 +500,7 @@ class IdentityTest(unittest.TestCase):
                           observation.control('卡1').card.card_type))
         self.assertNotIn('command_card_identity', readiness_gaps(observation))
 
-    def test_obscured_command_art_degrades_to_unknown_identity_with_color(self) -> None:
+    def test_obscured_command_type_icon_is_unreadable(self) -> None:
         frame = load_frame('captures/2026-11-20/key/card-select.png')
         image = cv2.imdecode(np.frombuffer(frame.image, dtype=np.uint8), cv2.IMREAD_COLOR)
         image[350:560, 26:246] = 0
@@ -467,10 +513,7 @@ class IdentityTest(unittest.TestCase):
 
         observation = self.perception.read(Frame(image=encoded, width=1280, height=720, captured_at=0.0))
 
-        self.assertEqual((None, -1, 'quick'),
-                         (observation.control('卡1').card.svt_id,
-                          observation.control('卡1').card.servant_slot,
-                          observation.control('卡1').card.card_type))
+        self.assertIsNone(observation.control('卡1').card)
         self.assertEqual(705000, observation.control('卡4').card.svt_id)
 
     def test_command_catalog_loads_non_builtin_servant_from_resource_root(self) -> None:

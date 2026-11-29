@@ -205,7 +205,7 @@ function convert(team) {
     enemyCount: 3,
     formation,
     strategy: {
-      allowNp: true,
+      allowNp: false,
       servantOrder: formation.slice(0, 3).map((entry) => entry.name),
       cards: 'buster',
       colorPriority: ['buster', 'arts', 'quick'],
