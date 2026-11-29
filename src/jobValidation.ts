@@ -1,5 +1,6 @@
 import jobSchema from '../schemas/job-v1.schema.json';
 import { invoke, isTauri } from './tauri';
+import { equipsById } from './equips';
 import type { HugoFgoJob } from './types';
 
 export interface JobDiagnostic {
@@ -56,6 +57,26 @@ function inspectSlotReferences(job: HugoFgoJob): JobDiagnostic[] {
     add(`$.formation[${second.index}].support`,
       `编队只能有一个助战槽；出现 ${supports.length} 个（槽位 ${supports.map(({ entry }) => entry.slot).join('、')}）`);
   }
+  job.formation.forEach((entry, index) => {
+    if (!entry.grandRequired) return;
+    const topIds = entry.grandCeIds?.top;
+    const topNames = entry.grandCe?.top;
+    const ids = Array.isArray(topIds) ? topIds : [topIds];
+    const names = Array.isArray(topNames) ? topNames : [topNames];
+    if (entry.ceId !== undefined && ids.some((value) => value != null) && !ids.includes(entry.ceId)) {
+      add(`$.formation[${index}].ceId`, '普通礼装条件与冠位槽位 1 条件冲突');
+    } else if (entry.ce && names.some(Boolean) && !names.includes(entry.ce)) {
+      add(`$.formation[${index}].ce`, '普通礼装条件与冠位槽位 1 条件冲突');
+    } else if (entry.ceId !== undefined && !entry.ce && names.some(Boolean) && !ids.some((value) => value != null)) {
+      const equipName = equipsById.value.get(entry.ceId)?.name;
+      if (equipName && !names.includes(equipName)) add(`$.formation[${index}].ceId`, '普通礼装条件与冠位槽位 1 条件冲突');
+    } else if (entry.ce && entry.ceId === undefined && ids.some((value) => value != null) && !names.some(Boolean)) {
+      const matchingIds = [...equipsById.value.values()].filter((equip) => equip.name === entry.ce).map((equip) => equip.id);
+      if (matchingIds.length && !matchingIds.some((id) => ids.includes(id))) {
+        add(`$.formation[${index}].ce`, '普通礼装条件与冠位槽位 1 条件冲突');
+      }
+    }
+  });
   const checkStrategy = (strategy: HugoFgoJob['strategy'], path: string, wave?: number) => {
     (strategy.servantOrderSlots ?? []).forEach((slot, index) => {
       checkSlot(slot, `${path}.servantOrderSlots[${index}]`, '补刀策略', wave);

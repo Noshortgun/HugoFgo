@@ -3,6 +3,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -41,6 +42,40 @@ class IdentityTest(unittest.TestCase):
                          [observation.control(f'助战卡片第{index}行').support.svt_id
                           for index in range(1, 4)])
         self.assertNotIn('support_identity', readiness_gaps(observation))
+
+    def test_grand_support_marker_is_read_for_each_candidate_row(self) -> None:
+        grand_page = self.perception.read(load_frame('captures/2026-11-20/key/163-grand-support.png'))
+        mixed_page = self.perception.read(load_frame('captures/2026-11-20/key/164-current.png'))
+
+        self.assertEqual([True, True, True], [grand_page.control(f'助战卡片第{index}行').support.grand
+                                               for index in range(1, 4)])
+        self.assertEqual([None, True, False], [mixed_page.control(f'助战卡片第{index}行').support.grand
+                                                for index in range(1, 4)])
+        three_slots = mixed_page.control('助战卡片第2行').support
+        self.assertEqual({'top', 'middle', 'bottom'}, set(three_slots.grand_ce))
+        self.assertIsNone(three_slots.grand_ce['middle'], '灰色牵绊礼装占位必须表示未装备')
+        self.assertIsNone(three_slots.grand_bond_effect, '未装备不得误判为原本效果或 NP50%')
+        self.assertEqual(['original', 'np50', None],
+                         [grand_page.control(f'助战卡片第{index}行').support.grand_bond_effect
+                          for index in range(1, 4)], '金色/蓝色牵绊徽章必须分别对应原本效果与 NP50%')
+
+    def test_grand_three_slot_identities_and_bond_effects_match_real_rows(self) -> None:
+        from executor.core.runner import support_matches
+
+        requirement = FormationSlotPlan(
+            slot=0, name='', svt_id=201200, role=None, support=True, grand_required=True,
+            grand_ce_ids={'top': [1, 9400480], 'middle': 9300890, 'bottom': [2, 9408800]},
+            grand_bond_effect='original',
+        )
+        self.perception.bind_formation((requirement,))
+        observation = self.perception.read(load_frame('captures/2026-11-20/key/163-grand-support.png'))
+        original = observation.control('助战卡片第1行').support
+        np50 = observation.control('助战卡片第2行').support
+
+        self.assertEqual({'top': 9400480, 'middle': 9300890, 'bottom': 9408800}, original.grand_ce_ids)
+        self.assertTrue(support_matches(requirement, original))
+        self.assertFalse(support_matches(requirement, np50), '原本效果要求不得选择 NP50% 行')
+        self.assertTrue(support_matches(replace(requirement, grand_bond_effect='np50'), np50))
 
     def test_support_identity_works_without_generated_atlas_assets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

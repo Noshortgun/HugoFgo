@@ -27,6 +27,13 @@ export interface SkillDefinition {
   secondarySelection?: SkillSecondarySelection;
 }
 
+export type GrandBondEffect = 'original' | 'np50';
+export interface GrandCeSelection {
+  name: string;
+  image: string;
+  id?: number;
+}
+
 export interface Servant {
   memberInstanceId: string;
   /** 游戏内从者 ID；同名同职阶的不同从者靠它区分。 */
@@ -49,9 +56,10 @@ export interface Servant {
   empty?: boolean;
   /** 来自作业文件但没有本地卡面的从者，用占位卡显示。 */
   placeholder?: boolean;
-  grandCeTop?: { name: string; image: string; id?: number } | null;
-  grandCeMiddle?: { name: string; image: string; id?: number } | null;
-  grandCeBottom?: { name: string; image: string; id?: number } | null;
+  grandBondEffect?: GrandBondEffect;
+  grandCeTop?: GrandCeSelection[];
+  grandCeMiddle?: GrandCeSelection | null;
+  grandCeBottom?: GrandCeSelection[];
 }
 
 export interface MysticCode {
@@ -141,8 +149,9 @@ export interface JobFormationSlot {
   grandRequired?: boolean;
   ce?: string;
   ceId?: number;
-  grandCe?: { top?: string | null; middle?: string | null; bottom?: string | null };
-  grandCeIds?: { top?: number | null; middle?: number | null; bottom?: number | null };
+  grandBondEffect?: GrandBondEffect;
+  grandCe?: { top?: string | null | (string | null)[]; middle?: string | null; bottom?: string | null | (string | null)[] };
+  grandCeIds?: { top?: number | null | (number | null)[]; middle?: number | null; bottom?: number | null | (number | null)[] };
 }
 
 export interface JobAction {

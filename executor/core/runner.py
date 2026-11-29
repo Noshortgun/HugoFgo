@@ -20,6 +20,7 @@ from executor.session.evidence import RunEvidence
 
 
 SUPPORT_REFRESH_COOLDOWN_SECONDS = 5.0
+SUPPORT_MAX_REFRESHES = 50
 SUPPORT_ROW_HASH_MAX_DISTANCE = 8
 NP_CARD_CENTERS = (420, 635, 855)
 NP_CARD_CENTER_TOLERANCE = 100
@@ -213,8 +214,34 @@ def support_requirement(formation: tuple[FormationSlotPlan, ...]) -> FormationSl
     return next((member for member in formation if member.support), None)
 
 
+def _slot_values(value: object) -> tuple:
+    if isinstance(value, (list, tuple)):
+        return tuple(value)
+    return (value,)
+
+
+def _grand_slot_matches(requirement: FormationSlotPlan, candidate: SupportCandidate, key: str) -> bool:
+    expected_ids = _slot_values((requirement.grand_ce_ids or {}).get(key))
+    expected_names = _slot_values((requirement.grand_ce or {}).get(key))
+    if not any(value is not None for value in (*expected_ids, *expected_names)):
+        return True
+    actual_ids = _slot_values((candidate.grand_ce_ids or {}).get(key))
+    actual_names = _slot_values((candidate.grand_ce or {}).get(key))
+    matches = []
+    for index in range(max(len(expected_ids), len(expected_names))):
+        expected_id = expected_ids[index] if index < len(expected_ids) else None
+        expected_name = expected_names[index] if index < len(expected_names) else None
+        if expected_id is not None:
+            matches.append(expected_id in actual_ids)
+        elif expected_name is not None:
+            matches.append(expected_name in actual_names)
+    return any(matches)
+
+
 def support_matches(requirement: FormationSlotPlan, candidate: SupportCandidate, *,
                     identity: bool = True) -> bool:
+    if not candidate.readable:
+        return False
     if identity:
         if requirement.svt_id is not None and candidate.svt_id != requirement.svt_id:
             return False
@@ -222,18 +249,29 @@ def support_matches(requirement: FormationSlotPlan, candidate: SupportCandidate,
             return False
         if requirement.role and candidate.role != requirement.role:
             return False
-    if requirement.ce_id is not None and candidate.ce_id != requirement.ce_id:
-        return False
-    if requirement.ce_id is None and requirement.ce and candidate.ce != requirement.ce:
-        return False
-    if requirement.grand_required and not candidate.grand:
-        return False
-    for expected, actual in ((requirement.grand_ce, candidate.grand_ce),
-                             (requirement.grand_ce_ids, candidate.grand_ce_ids)):
-        if expected and any(actual is None or actual.get(key) != value
-                            for key, value in expected.items() if value is not None):
+    if requirement.ce_id is not None or requirement.ce:
+        if candidate.grand is None:
             return False
-    return True
+        if candidate.grand:
+            actual_ids = _slot_values((candidate.grand_ce_ids or {}).get('top'))
+            actual_names = _slot_values((candidate.grand_ce or {}).get('top'))
+            if requirement.ce_id is not None:
+                if requirement.ce_id not in actual_ids:
+                    return False
+            elif requirement.ce not in actual_names:
+                return False
+        elif requirement.ce_id is not None and candidate.ce_id != requirement.ce_id:
+            return False
+        elif requirement.ce_id is None and requirement.ce and candidate.ce != requirement.ce:
+            return False
+    if not requirement.grand_required:
+        return True
+    if candidate.grand is not True:
+        return False
+    if not all(_grand_slot_matches(requirement, candidate, key) for key in ('top', 'middle', 'bottom')):
+        return False
+    return (requirement.grand_bond_effect is None
+            or candidate.grand_bond_effect == requirement.grand_bond_effect)
 
 
 class StopRequested(Exception):
@@ -336,6 +374,7 @@ class Runner:
         self.support_search_rows: tuple | None = None
         self.support_search_since: float | None = None
         self.support_unstable_since: float | None = None
+        self.support_unreadable_since: float | None = None
         self.support_ce_name_warned = False
         self.support_previous_rows: tuple | None = None
         self.fallback_signature: tuple | None = None
@@ -563,6 +602,13 @@ class Runner:
         return support_matches(requirement, item.support,
                                identity=requirement.identity_required)
 
+    def support_candidate_unreadable(self, item: Control, requirement: FormationSlotPlan | None) -> bool:
+        if item.kind is not ControlKind.ROW or requirement is None or item.support is None:
+            return False
+        if not item.support.readable:
+            return True
+        return False
+
     def handle_support(self, observation: Observation, now: float) -> RunResult | None:
         if self.support_stage == 'cooldown':
             if (self.support_refresh_cooldown_until is not None
@@ -616,6 +662,7 @@ class Runner:
         control = next((item for item in observation.controls
                         if item.actionable and self.support_candidate_matches(item, requirement)), None)
         if control is not None:
+            self.support_unreadable_since = None
             tapped = (self.tap_action(observation, control.name, now) if self.support_class_filter_pending
                       else self.tap_stable(observation, control.name, now))
             if tapped:
@@ -628,6 +675,16 @@ class Runner:
                 self.reset_support_search()
                 self.wait_for_pages(now, BasePage.TEAM, BasePage.BATTLE)
             return None
+        candidate_rows = [item for item in observation.controls if item.kind is ControlKind.ROW]
+        unreadable = any(self.support_candidate_unreadable(item, requirement) for item in candidate_rows)
+        if unreadable:
+            if self.support_unreadable_since is None:
+                self.support_unreadable_since = now
+            elif now - self.support_unreadable_since >= self.options.page_timeout:
+                self.emit('failed', now, reason='support_grand_unreadable')
+                return self.result(RunStatus.STOPPED, 'support_grand_unreadable')
+        else:
+            self.support_unreadable_since = None
         rows = tuple((item.name, item.box,
                       item.support.svt_id if item.support else None,
                       item.support.ce_id if item.support else None,
@@ -635,7 +692,7 @@ class Runner:
                      for item in observation.controls if item.kind is ControlKind.ROW)
         if self.support_stage == 'idle':
             if self.support_search_stable(observation, rows, now):
-                if self.support_refreshes >= 2:
+                if self.support_refreshes >= SUPPORT_MAX_REFRESHES:
                     if not rows and self.support_search_since is not None \
                             and now - self.support_search_since < self.options.action_timeout:
                         return None

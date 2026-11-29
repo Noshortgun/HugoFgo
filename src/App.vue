@@ -4,7 +4,7 @@ import { atlasMysticCodes, atlasServants, loadAtlas, lookupAtlas, lookupAtlasByI
 import { equipsById, equipsList, loadEquips } from './equips';
 import type { FallbackScope, FallbackStrategy, HugoFgoJob, MysticCode, PlanSnapshot, Servant } from './types';
 import { emptyServant, mysticCodes, standardSkills, team } from './data';
-import { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount, applyFormation, assertSupportedWaveCount, buildJobFile, createEmptyPlanSnapshot, jobToSnapshot, normalizeSupportMember, parseJobFile, remapPlanMember } from './job';
+import { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount, applyFormation, assertSupportedWaveCount, buildJobFile, createEmptyPlanSnapshot, jobToSnapshot, moveSupportMarker, normalizeSupportMember, parseJobFile, remapPlanMember, removePlanMember } from './job';
 import { convertChaldeaTeam, fetchChaldeaTeam, loadChaldeaCatalog, loadSecondaryCatalog, parseChaldeaRef } from './chaldea';
 import { deleteJobFromLibrary, jobLibraryReadOnly, jobNameForMembers, listSavedJobs, readJobFromLibrary, saveJobToLibrary, type SavedJobEntry } from './jobLibrary';
 import defaultJobSource from '../jobs/娄希、娄希、奥伯龙.json';
@@ -26,6 +26,7 @@ import SupportDialog from './components/SupportDialog.vue';
 import SupportAssignDialog from './components/SupportAssignDialog.vue';
 import FallbackDialog from './components/FallbackDialog.vue';
 import AppIcon from './components/AppIcon.vue';
+import DeviceQuickPanel from './components/DeviceQuickPanel.vue';
 
 const members = ref<Servant[]>(team.map((member) => ({ ...member })));
 const mystic = ref<MysticCode>(mysticCodes[0]);
@@ -77,6 +78,7 @@ const allMysticCodes = computed<MysticCode[]>(() => (atlasMysticCodes.value.leng
 const lookupMysticCodes = computed<MysticCode[]>(() => [...mysticCodes, ...atlasMysticCodes.value]);
 const picker = ref<{ type: 'servant' | 'ce' | 'mystic'; slot?: number } | null>(null);
 const supportSlot = ref<number | null>(null);
+const supportMember = computed(() => supportSlot.value === null ? null : members.value[supportSlot.value] ?? null);
 const supportPick = ref<{ candidates: number[]; required: boolean; duplicateNames: string[]; selected: number | null } | null>(null);
 const pendingImport = ref<{ job: HugoFgoJob; members: Servant[]; warnings: string[] } | null>(null);
 const planOpen = ref(false);
@@ -104,7 +106,9 @@ const importSource = ref('');
 const jobFileInput = ref<HTMLInputElement | null>(null);
 const jobMessage = ref('');
 const jobWarnings = ref<string[]>([]);
-const jobName = computed(() => jobNameForMembers(members.value));
+const jobNameOverride = ref<string | null>(null);
+const jobName = computed(() => jobNameOverride.value ?? jobNameForMembers(members.value));
+const deviceQuickOpen = ref(false);
 const runActive = computed(() => runStarting.value || runState.value.phase === 'running' || runState.value.phase === 'stopping');
 const runDisabledReason = computed(() => {
   if (!isTauri) return browserRunDisabledReason;
@@ -114,7 +118,12 @@ const runDisabledReason = computed(() => {
   if (localJobDiagnostics.value.length) return `作业存在 ${localJobDiagnostics.value.length} 处空槽引用或不支持动作，请先在操作序列中修复`;
   return '';
 });
-const runStartLabel = computed(() => runStarting.value ? '启动中' : runActive.value ? '运行中' : '战斗');
+const runStartLabel = computed(() => runStarting.value ? '启动中' : runActive.value ? '停止' : '战斗');
+const formationStartDisabled = computed(() => {
+  if (runStarting.value || runState.value.phase === 'stopping') return true;
+  if (runState.value.phase === 'running') return false;
+  return Boolean(runDisabledReason.value);
+});
 const workspaceMeta = computed(() => ({
   prepare: { kicker: 'READY ROOM', title: '准备', subtitle: '设备、区服、资源与通道' },
   jobs: { kicker: 'PARTY FORMATION', title: '编队', subtitle: '从者、魔术礼装与操作序列' },
@@ -229,6 +238,11 @@ function selectMystic(code: MysticCode) {
   mystic.value = code;
   picker.value = null;
 }
+function openSupportDialog(index: number) {
+  const slot = Number(index);
+  if (!Number.isInteger(slot) || !members.value[slot]) return;
+  supportSlot.value = slot;
+}
 function openPicker(type: 'servant' | 'ce' | 'mystic', slot?: number) {
   picker.value = { type, slot };
 }
@@ -239,17 +253,63 @@ function reorderMembers(source: number, target: number) {
   members.value = next;
   syncFallbackOrders();
 }
+function removeStrategySlot(strategy: FallbackStrategy, slot: number, name: string) {
+  if (strategy.servantOrderSlots?.length === strategy.servantOrder.length) {
+    const entries = strategy.servantOrder
+      .map((entryName, index) => ({ name: entryName, slot: strategy.servantOrderSlots?.[index] }))
+      .filter((entry) => entry.slot !== slot);
+    return { ...strategy, servantOrder: entries.map((entry) => entry.name), servantOrderSlots: entries.map((entry) => entry.slot ?? 0) };
+  }
+  const index = strategy.servantOrder.indexOf(name);
+  if (index < 0) return strategy;
+  return { ...strategy, servantOrder: strategy.servantOrder.filter((_entry, entryIndex) => entryIndex !== index) };
+}
+function removeSavedPlanReferences(memberId: string) {
+  if (!savedPlan.value) return;
+  savedPlan.value = JSON.stringify(removePlanMember(JSON.parse(savedPlan.value) as PlanSnapshot, memberId));
+}
+function clearFallbackSlot(slot: number, name: string) {
+  fallback.value = removeStrategySlot(fallback.value, slot, name);
+  Object.entries(fallbackByWave.value).forEach(([wave, strategy]) => {
+    if (strategy) fallbackByWave.value[Number(wave)] = removeStrategySlot(strategy, slot, name);
+  });
+}
 function removeMember(index: number) {
-  const previousId = members.value[index].memberInstanceId;
-  const empty = emptyServant();
-  members.value[index] = empty;
-  remapSavedPlanMember(previousId, empty.memberInstanceId);
+  const previous = members.value[index];
+  members.value[index] = previous.support
+    ? normalizeSupportMember({ ...previous, supportRequired: false })
+    : emptyServant();
+  removeSavedPlanReferences(previous.memberInstanceId);
+  clearFallbackSlot(index, previous.name);
+  syncFallbackOrders();
+}
+function moveSupport(source: number, target: number) {
+  members.value = moveSupportMarker(members.value, source, target);
   syncFallbackOrders();
 }
 function saveSupport(index: number, member: Servant) {
-  members.value[index] = normalizeSupportMember(member);
+  const previous = members.value[index];
+  const normalized = normalizeSupportMember(member);
+  members.value[index] = normalized;
+  if (previous.supportRequired && !normalized.supportRequired) {
+    removeSavedPlanReferences(previous.memberInstanceId);
+    clearFallbackSlot(index, previous.name);
+  }
   supportSlot.value = null;
   syncFallbackOrders();
+}
+function clearFormation() {
+  if (!window.confirm('清空全部从者、操作序列、宝具卡序与选卡策略？此操作不会撤销。')) return;
+  jobNameOverride.value = jobName.value;
+  members.value = Array.from({ length: 6 }, () => emptyServant());
+  members.value[0] = emptyServant(true);
+  savedPlan.value = JSON.stringify(createEmptyPlanSnapshot());
+  fallback.value = defaultFallbackStrategy(members.value);
+  fallbackByWave.value = { 1: null, 2: null, 3: null };
+  strategyRevision.value++;
+  jobDiagnostics.value = [];
+  jobValidationMessage.value = '';
+  planOpen.value = false;
 }
 function updateFallback(payload: { scope: FallbackScope; value: FallbackStrategy }) {
   if (payload.scope === 'all') fallback.value = payload.value;
@@ -283,14 +343,25 @@ const localJobDiagnostics = computed(() => {
   const snapshot = JSON.parse(currentPlanSnapshot()) as PlanSnapshot;
   return inspectUnsupportedJob(currentJob(snapshot));
 });
+const diagnosticsRequested = ref(false);
 const visibleJobDiagnostics = computed(() => dedupeJobDiagnostics([
   ...jobDiagnostics.value,
   ...localJobDiagnostics.value,
 ]));
 const jobDiagnosticsKey = computed(() => JSON.stringify(visibleJobDiagnostics.value));
 const dismissedJobDiagnosticsKey = ref('');
-const showJobDiagnostics = computed(() => visibleJobDiagnostics.value.length > 0
+const showJobDiagnostics = computed(() => diagnosticsRequested.value && visibleJobDiagnostics.value.length > 0
   && dismissedJobDiagnosticsKey.value !== jobDiagnosticsKey.value);
+watch([members, mystic, fallback, fallbackByWave, savedPlan], () => {
+  jobDiagnostics.value = [];
+  diagnosticsRequested.value = false;
+}, { deep: true });
+watch(jobDiagnosticsKey, (key) => {
+  if (!visibleJobDiagnostics.value.length) dismissedJobDiagnosticsKey.value = '';
+  else if (dismissedJobDiagnosticsKey.value && dismissedJobDiagnosticsKey.value !== key && diagnosticsRequested.value) {
+    dismissedJobDiagnosticsKey.value = '';
+  }
+});
 function dismissJobDiagnostics() {
   dismissedJobDiagnosticsKey.value = jobDiagnosticsKey.value;
 }
@@ -325,6 +396,7 @@ async function validateCurrentJob(job: HugoFgoJob): Promise<boolean> {
   }
 }
 async function persistCurrentJob(snapshotText = currentPlanSnapshot()): Promise<boolean> {
+  diagnosticsRequested.value = true;
   const snapshot: PlanSnapshot = snapshotText ? (JSON.parse(snapshotText) as PlanSnapshot) : createEmptyPlanSnapshot();
   jobSaving.value = true;
   let ok = false;
@@ -341,6 +413,7 @@ async function persistCurrentJob(snapshotText = currentPlanSnapshot()): Promise<
     planDrawer.value?.markSaved();
     await refreshJobLibrary();
     await validateCurrentJob(job);
+    diagnosticsRequested.value = true;
     ok = true;
   } catch (error) {
     jobMessage.value = `保存到 jobs 文件夹失败：${error instanceof Error ? error.message : '未知错误'}`;
@@ -466,16 +539,17 @@ function buildSupportPick(list: Servant[]) {
     selected,
   };
 }
-// 选中空位表示不指定助战；此时清空所有助战标记。
+// 编队始终保留一个助战槽；空位选择不再清除助战标记。
 // 任意助战只在选择阶段限制从者身份，切换时必须清除旧的从者身份字段。
 function assignSupport(list: Servant[], slot: number | null): Servant[] {
   const target = slot !== null && !list[slot]?.empty ? slot : null;
+  if (target === null) return list;
   return list.map((member, index) => {
     if (index === target) {
       return { ...member, support: true, supportRequired: member.support ? member.supportRequired : true };
     }
     if (!member.support && !member.grandRequired) return member;
-    return { ...member, support: false, supportRequired: false, grandRequired: false, grandCeTop: null, grandCeMiddle: null, grandCeBottom: null };
+    return { ...member, support: false, supportRequired: false, grandRequired: false, grandCeTop: [], grandCeMiddle: null, grandCeBottom: [], grandBondEffect: undefined };
   });
 }
 function applySupportSlot(slot: number | null) {
@@ -483,6 +557,7 @@ function applySupportSlot(slot: number | null) {
 }
 function commitImport(pending: { job: HugoFgoJob; members: Servant[]; warnings: string[] }, supportNote = '') {
   const { job } = pending;
+  jobNameOverride.value = null;
   loadedJob.value = job;
   members.value = pending.members;
   const warnings = [...pending.warnings, ...(job.warnings ?? [])];
@@ -531,7 +606,15 @@ function loadJob(job: HugoFgoJob) {
   const pending = { job, members: formation.members, warnings: formation.warnings };
   const pick = buildSupportPick(pending.members);
   const anySupport = pending.members.some((member) => member.support && !member.supportRequired);
-  if (pick?.required && !anySupport) {
+  const supportCount = pending.members.filter((member) => member.support).length;
+  if (supportCount === 0) {
+    if (!pick) {
+      jobMessage.value = '旧作业没有助战槽，也没有可选择为助战的从者；导入已取消';
+      return;
+    }
+    pendingImport.value = pending;
+    supportPick.value = pick;
+  } else if (pick?.required && !anySupport) {
     const slot = pick.selected ?? pick.candidates[0] ?? null;
     let supportNote = '';
     if (slot !== null) {
@@ -539,10 +622,6 @@ function loadJob(job: HugoFgoJob) {
       supportNote = `；重复从者已默认 ${slot + 1} 号位为助战`;
     }
     commitImport(pending, supportNote);
-  } else if (pick && !anySupport) {
-    // 选完助战并确认后才真正导入，取消不会改动当前编队。
-    pendingImport.value = pending;
-    supportPick.value = pick;
   } else {
     commitImport(pending);
   }
@@ -582,9 +661,14 @@ async function handleJobFileChange(event: Event) {
 }
 
 async function startRun() {
+  if (runState.value.phase === 'running') {
+    await stopRun();
+    return;
+  }
+  diagnosticsRequested.value = true;
+  dismissedJobDiagnosticsKey.value = '';
   if (runDisabledReason.value) return;
   runStarting.value = true;
-  activeWorkspace.value = 'run';
   runEvents.value = [];
   runState.value = { ...emptyRunState(), jobName: jobName.value, serial: selectedSerial.value };
   try {
@@ -624,7 +708,8 @@ async function stopRun() {
       <header class="workspace-topbar">
         <div class="workspace-topbar-title"><span>{{ workspaceMeta.kicker }}</span><strong>{{ workspaceMeta.title }}</strong><small>{{ workspaceMeta.subtitle }}</small></div>
         <div class="workspace-topbar-actions">
-          <button class="workspace-device" :class="{ online: deviceStatus.online }" title="打开准备页" @click="activeWorkspace = 'prepare'"><span class="status-dot"></span><div><strong>{{ deviceStatus.label }}</strong><small>{{ selectedSerial || '未选择设备' }}</small></div></button>
+          <button class="workspace-device" :class="{ online: deviceStatus.online }" :title="activeWorkspace === 'jobs' ? '检测并选择设备' : '打开准备页'" @click="activeWorkspace === 'jobs' ? deviceQuickOpen = !deviceQuickOpen : activeWorkspace = 'prepare'"><span class="status-dot"></span><div><strong>{{ deviceStatus.label }}</strong><small>{{ selectedSerial || '未选择设备' }}</small></div></button>
+          <DeviceQuickPanel v-if="deviceQuickOpen && activeWorkspace === 'jobs'" :model-value="selectedSerial" @close="deviceQuickOpen = false" @update:model-value="selectedSerial = $event; deviceQuickOpen = false" @device="deviceStatus = $event" />
           <button v-if="runChipVisible" class="workspace-run-chip" :class="`phase-${runState.phase}`" title="打开运行页" @click="activeWorkspace = 'run'"><span>{{ runChipLabel }}</span><small>{{ runState.completedRuns }} 场</small></button>
         </div>
       </header>
@@ -637,8 +722,8 @@ async function stopRun() {
             <button @click="activeWorkspace = 'run'">查看详情</button>
             <button class="app-job-diagnostics-close" title="关闭提示" aria-label="关闭作业检查提示" @click="dismissJobDiagnostics"><AppIcon name="close" :size="13" /></button>
           </div>
-          <FormationHome :members="members" :mystic="currentMystic" :fallback="fallback" :gender="gender" :settings="runSettings" :job-name="jobName" :gallery-empty="!atlasServants.length" :resource-region="resourceRegion" @gender="gender = $event" @picker="openPicker" @plan="planOpen = true" @fallback="fallbackOpen = true" @support="supportSlot = $event" @reorder="reorderMembers" @remove="removeMember" @ascension="changeAscension" @update-settings="updateSharedSettings"
-            @start="startRun" @library="openUtility('jobs')" @prepare="activeWorkspace = 'prepare'" :start-disabled="Boolean(runDisabledReason)" :start-disabled-reason="runDisabledReason" :start-label="runStartLabel" />
+          <FormationHome :members="members" :mystic="currentMystic" :fallback="fallback" :gender="gender" :settings="runSettings" :job-name="jobName" :gallery-empty="!atlasServants.length" :resource-region="resourceRegion" @gender="gender = $event" @picker="openPicker" @plan="planOpen = true" @fallback="fallbackOpen = true" @support="openSupportDialog" @reorder="reorderMembers" @support-move="moveSupport" @remove="removeMember" @clear="clearFormation" @ascension="changeAscension" @update-settings="updateSharedSettings"
+            @start="startRun" @library="openUtility('jobs')" @prepare="activeWorkspace = 'prepare'" :start-disabled="formationStartDisabled" :start-disabled-reason="runDisabledReason" :start-label="runStartLabel" />
         </div>
         <PrepareWorkspace v-else-if="activeWorkspace === 'prepare'" v-model:selected-serial="selectedSerial" @device="deviceStatus = $event" @updated="reloadResources(true)" />
         <RunWorkspace v-else-if="activeWorkspace === 'run'" :state="runState" :events="runEvents" :settings="runSettings" :job-name="jobName" :selected-serial="selectedSerial" :device-label="deviceStatus.label" :start-disabled-reason="runDisabledReason" :start-label="runStartLabel" :starting="runStarting" :diagnostics="visibleJobDiagnostics" @start="startRun" @stop="stopRun" @history="activeWorkspace = 'history'" @prepare="activeWorkspace = 'prepare'" @jobs="activeWorkspace = 'jobs'" />
@@ -648,7 +733,7 @@ async function stopRun() {
   </div>
   <BattlePlanDrawer v-if="planOpen" ref="planDrawer" :members="members" :mystic="currentMystic" :saved-state="savedPlan" :import-warnings="jobWarnings" :strategy-dirty="strategyDirty" :saving="jobSaving" @close="planOpen = false; jobWarnings = []" @fallback="fallbackOpen = true" @save="savePlanSnapshot" @reset-saved="resetStrategyToSaved" />
   <PickerDialog v-if="picker" :type="picker.type" :slot="picker.slot" :servants="servantChoices" :mystic-codes="allMysticCodes" :gender="gender" @close="picker = null" @servant="selectServant" @ce="selectCe" @mystic="selectMystic" />
-  <SupportDialog v-if="supportSlot !== null" :slot="supportSlot" :member="members[supportSlot]" :members="members" :equips="equipsList" @close="supportSlot = null" @save="saveSupport" @relocate="relocateSupport" />
+  <SupportDialog v-if="supportSlot !== null && supportMember" :slot="supportSlot" :member="supportMember" :members="members" :equips="equipsList" @close="supportSlot = null" @save="saveSupport" @relocate="relocateSupport" />
   <SupportAssignDialog v-if="supportPick" :members="pendingImport ? pendingImport.members : members" :candidates="supportPick.candidates" :required="supportPick.required" :duplicate-names="supportPick.duplicateNames" :initial-selection="supportPick.selected" :job-name="pendingImport ? jobNameForMembers(pendingImport.members) : jobName" :importing="Boolean(pendingImport)" @confirm="confirmSupportAssignment" @close="cancelSupportPick" />
   <FallbackDialog v-if="fallbackOpen" :fallback="fallback" :fallback-by-wave="fallbackByWave" :members="members" :dirty="strategyDirty" @close="fallbackOpen = false" @update="updateFallback" @reset="resetFallback" @reset-all="resetStrategy" @save="applyStrategyAndClose" />
 

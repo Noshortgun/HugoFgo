@@ -118,6 +118,53 @@ class RunnerTest(unittest.TestCase):
                          [event.data['control'] for event in events.events if event.type == 'action'])
         self.assertEqual((565, 128), (device.actions[0]['x'], device.actions[0]['y']))
 
+    def test_grand_support_matches_candidate_sets_and_bond_effect(self) -> None:
+        from executor.core.runner import support_matches
+
+        requirement = FormationSlotPlan(
+            slot=0, name='尤瑞艾莉', svt_id=201200, support=True, grand_required=True,
+            grand_ce={'top': ['午茶', '午餐'], 'bottom': ['增加系']},
+            grand_ce_ids={'top': [9403520, 9400480], 'bottom': [9410000]},
+            grand_bond_effect='original',
+        )
+        candidate = SupportCandidate(
+            name='尤瑞艾莉', svt_id=201200, grand=True,
+            grand_ce={'top': '午餐', 'middle': '牵绊', 'bottom': '增加系'},
+            grand_ce_ids={'top': 9400480, 'middle': 9300010, 'bottom': 9410000},
+            grand_bond_effect='original',
+        )
+        self.assertTrue(support_matches(requirement, candidate))
+        self.assertFalse(support_matches(requirement, replace(candidate, grand_bond_effect='np50')))
+        self.assertFalse(support_matches(requirement, replace(candidate, grand=False)))
+        self.assertFalse(support_matches(requirement, replace(candidate, grand_ce_ids={'top': 1, 'bottom': 9410000})))
+
+    def test_legacy_grand_bond_id_allows_either_effect(self) -> None:
+        from executor.core.runner import support_matches
+
+        requirement = FormationSlotPlan(
+            slot=0, name='', support=True, grand_required=True,
+            grand_ce_ids={'middle': 9300010},
+        )
+        candidate = SupportCandidate(
+            name='', grand=True, grand_ce_ids={'middle': 9300010}, grand_bond_effect='original',
+        )
+        self.assertTrue(support_matches(requirement, candidate))
+        self.assertTrue(support_matches(requirement, replace(candidate, grand_bond_effect='np50')))
+        self.assertFalse(support_matches(requirement, replace(candidate, grand_ce_ids={'middle': 999})))
+
+    def test_non_grand_requirement_accepts_matching_grand_top_slot(self) -> None:
+        from executor.core.runner import support_matches
+
+        requirement = FormationSlotPlan(slot=0, name='', support=True, ce_id=9403520)
+        grand = SupportCandidate(
+            name='', grand=True, grand_ce_ids={'top': 9403520, 'bottom': 1}, grand_bond_effect='np50',
+        )
+        ordinary = SupportCandidate(name='', grand=False, ce_id=9403520)
+        unknown_layout = SupportCandidate(name='', grand=None, ce_id=9403520)
+        self.assertTrue(support_matches(requirement, grand))
+        self.assertTrue(support_matches(requirement, ordinary))
+        self.assertFalse(support_matches(requirement, unknown_layout))
+
     def test_team_checks_specified_backups_while_skipping_empty_slots(self) -> None:
         base = single_wave_plan()
         plan = replace(base, formation=(
@@ -191,6 +238,38 @@ class RunnerTest(unittest.TestCase):
                           '助战卡片第1行', '开始任务', '攻击'], controls)
         self.assertEqual(['swipe'], [action['action'] for action in device.actions
                                     if action['action'] == 'swipe'])
+
+    def test_unreadable_grand_layout_stops_with_distinct_reason(self) -> None:
+        plan = single_wave_plan()
+        support_slot = replace(plan.formation[0], name='', svt_id=None, role=None, support=True, grand_required=True)
+        plan = replace(plan, formation=(support_slot, *plan.formation[1:]))
+        unreadable = observe(BasePage.SUPPORT, Control(
+            '助战卡片第1行', ControlKind.ROW, (40, 200, 1000, 650), True,
+            support=SupportCandidate(name='', grand=None, readable=False),
+        ))
+        device, perception = scripted([unreadable, unreadable, unreadable], [0.0, 0.5, 30.5])
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertEqual('support_grand_unreadable', result.reason)
+        self.assertNotEqual('support_not_found', result.reason)
+
+    def test_unrecognized_identity_keeps_searching_instead_of_unreadable_stop(self) -> None:
+        plan = single_wave_plan()
+        support_slot = replace(plan.formation[0], name='娄希', support=True, svt_id=705000, role='Berserker')
+        plan = replace(plan, formation=(support_slot, *plan.formation[1:]))
+        unknown = observe(BasePage.SUPPORT, Control(
+            '助战卡片第1行', ControlKind.ROW, (40, 200, 1000, 650), True,
+            support=SupportCandidate(name='', svt_id=None, role=None, grand=False, readable=True),
+        ))
+        device, perception = scripted([unknown, unknown, unknown, unknown], [0.0, 0.5, 1.0, 1.5])
+        events = MemoryEventSink()
+
+        result = run(plan, device, perception, events)
+
+        self.assertNotEqual('support_grand_unreadable', result.reason)
+        self.assertIn('助战列表向下', [event.data['control'] for event in events.events if event.type == 'action'])
 
     def test_support_scroll_and_refresh_frames_are_saved(self) -> None:
         plan = single_wave_plan()
@@ -296,7 +375,7 @@ class RunnerTest(unittest.TestCase):
 
         self.assertIn('列表更新', [event.data['control'] for event in events.events if event.type == 'action'])
 
-    def test_second_support_refresh_waits_for_candidates_before_not_found(self) -> None:
+    def test_support_search_stops_after_fifty_refreshes(self) -> None:
         plan = single_wave_plan()
         support_slot = replace(plan.formation[0], name='娄希', support=True, support_required=True,
                                svt_id=705000, role='Berserker', ce_id=9403520)
@@ -309,26 +388,18 @@ class RunnerTest(unittest.TestCase):
         confirm = Observation(base_page=BasePage.SUPPORT,
                               overlays=frozenset({Overlay.SUPPORT_CONFIRM}),
                               controls=(button('是', (708, 534, 969, 592)),))
-        blank = observe(BasePage.SUPPORT)
-        candidate = SupportCandidate(name='娄希', svt_id=705000, role='Berserker', ce_id=9403520)
-        match = observe(BasePage.SUPPORT,
-                        Control('助战卡片第2行', ControlKind.ROW, (40, 360, 1000, 560), True,
-                                support=candidate))
-        team = observe(BasePage.TEAM, button('开始任务'))
-        battle = observe(BasePage.BATTLE, button('攻击'))
-        wrong_cards = observe(BasePage.CARD, *(command_card(index, 4) for index in range(1, 6)))
-        observations = [wrong] * 7 + [confirm] * 2 + [wrong] * 6 + [confirm] * 2
-        observations += [blank, blank, match, match, team, team, battle, battle, wrong_cards]
+        observations = ([wrong] * 7 + [confirm] * 2) * 50 + [wrong] * 3
         times = [index * 0.5 for index in range(len(observations))]
         device, perception = scripted(observations, times)
         events = MemoryEventSink()
 
         result = run(plan, device, perception, events)
 
-        self.assertEqual('card_mismatch', result.reason,
-                         [(event.type, dict(event.data)) for event in events.events])
-        self.assertIn('助战卡片第2行', [event.data['control'] for event in events.events
-                                      if event.type == 'action'])
+        self.assertEqual('support_not_found', result.reason,
+                         [(event.type, dict(event.data)) for event in events.events[-10:]])
+        self.assertEqual(50, len([event for event in events.events
+                                  if event.type == 'action' and event.data['control'] == '是']))
+        self.assertEqual(50, events.events[-1].data['refreshes'])
 
     def test_support_refresh_cooldown_closes_and_resumes_after_wait(self) -> None:
         plan = single_wave_plan()

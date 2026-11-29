@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from executor.domain.model import (
@@ -54,6 +56,48 @@ def _check_support_slots(raw: dict[str, Any], diagnostics: list[Diagnostic]) -> 
                     f'{", ".join(str(slot) for _index, slot in supports)}）')
 
 
+@lru_cache(maxsize=1)
+def _equip_names_by_id() -> dict[int, str]:
+    path = Path(__file__).resolve().parents[2] / 'data' / 'CN' / 'equips-by-id.json'
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {int(key): value['name'] for key, value in data.items() if isinstance(value.get('name'), str)}
+
+
+def _check_grand_support(raw: dict[str, Any], diagnostics: list[Diagnostic]) -> None:
+    for index, entry in enumerate(raw['formation']):
+        if not entry.get('grandRequired'):
+            continue
+        top_ids = (entry.get('grandCeIds') or {}).get('top')
+        top_names = (entry.get('grandCe') or {}).get('top')
+        top_ids = top_ids if isinstance(top_ids, list) else [top_ids]
+        top_names = top_names if isinstance(top_names, list) else [top_names]
+        if entry.get('ceId') is not None and any(value is not None for value in top_ids) \
+                and entry['ceId'] not in top_ids:
+            _diagnostic(diagnostics, f'$.formation[{index}].ceId',
+                        '普通礼装条件与冠位槽位 1 条件冲突')
+        elif entry.get('ce') and any(value is not None for value in top_names) \
+                and entry['ce'] not in top_names:
+            _diagnostic(diagnostics, f'$.formation[{index}].ce',
+                        '普通礼装条件与冠位槽位 1 条件冲突')
+        elif entry.get('ceId') is not None and not entry.get('ce') \
+                and any(value is not None for value in top_names) \
+                and not any(value is not None for value in top_ids):
+            equip_name = _equip_names_by_id().get(entry['ceId'])
+            if equip_name is not None and equip_name not in top_names:
+                _diagnostic(diagnostics, f'$.formation[{index}].ceId',
+                            '普通礼装条件与冠位槽位 1 条件冲突')
+        elif entry.get('ce') and entry.get('ceId') is None \
+                and any(value is not None for value in top_ids) \
+                and not any(value is not None for value in top_names):
+            matching_ids = {key for key, name in _equip_names_by_id().items() if name == entry['ce']}
+            if matching_ids and not matching_ids.intersection(top_ids):
+                _diagnostic(diagnostics, f'$.formation[{index}].ce',
+                            '普通礼装条件与冠位槽位 1 条件冲突')
+
+
 def _compile_strategy(raw: dict[str, Any]) -> FallbackStrategy:
     slots = raw.get('servantOrderSlots')
     return FallbackStrategy(
@@ -83,6 +127,7 @@ def _compile_formation(raw: dict[str, Any]) -> tuple[FormationSlotPlan, ...]:
                 ce_id=entry.get('ceId'),
                 grand_ce=entry.get('grandCe'),
                 grand_ce_ids=entry.get('grandCeIds'),
+                grand_bond_effect=entry.get('grandBondEffect'),
             ))
             continue
         if not name:
@@ -102,6 +147,7 @@ def _compile_formation(raw: dict[str, Any]) -> tuple[FormationSlotPlan, ...]:
             ce_id=entry.get('ceId'),
             grand_ce=entry.get('grandCe'),
             grand_ce_ids=entry.get('grandCeIds'),
+            grand_bond_effect=entry.get('grandBondEffect'),
         ))
     return tuple(members)
 
@@ -251,6 +297,7 @@ def compile_job(text: str) -> CompileResult:
 
     formation = _formation_slots(raw, diagnostics)
     _check_support_slots(raw, diagnostics)
+    _check_grand_support(raw, diagnostics)
     _check_strategy_slots(raw['strategy'], '$.strategy', formation, diagnostics)
     for wave_text, strategy in (raw.get('strategyByWave') or {}).items():
         if strategy is not None:

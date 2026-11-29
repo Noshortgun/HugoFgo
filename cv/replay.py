@@ -213,6 +213,37 @@ def check_perception_identities():
         actual = (affinity, resisted_affinity)
         add_report('perception:identity:affinity', resisted_path, expected, actual, 'observe',
                    '卡面克制、抵抗与无标识中立三态', actual == expected)
+        from executor.core.runner import support_matches
+
+        grand_path = ROOT / 'captures/2026-11-20/key/163-grand-support.png'
+        grand_requirement = FormationSlotPlan(
+            slot=0, name='', svt_id=201200, support=True, grand_required=True,
+            grand_ce_ids={'top': [1, 9400480], 'middle': 9300890, 'bottom': [2, 9408800]},
+            grand_bond_effect='original',
+        )
+        perception.bind_formation((grand_requirement,))
+        grand_page = perception.read(Frame(image=grand_path.read_bytes(), width=1280, height=720, captured_at=0.0))
+        original = grand_page.control('助战卡片第1行').support
+        np50 = grand_page.control('助战卡片第2行').support
+        actual = (original.grand_ce_ids, original.grand_bond_effect, support_matches(grand_requirement, original))
+        expected = ({'top': 9400480, 'middle': 9300890, 'bottom': 9408800}, 'original', True)
+        add_report('perception:identity:grand-original-multi-ce', grand_path, expected, actual, 'observe',
+                   '逐行三槽 ID、多选候选集与牵绊原本效果', actual == expected)
+        np50_requirement = replace(grand_requirement, grand_bond_effect='np50')
+        actual = (support_matches(grand_requirement, np50), support_matches(np50_requirement, np50))
+        add_report('perception:identity:grand-np50', grand_path, (False, True), actual, 'observe',
+                   'NP50% 不得满足原本效果，NP50% 作业选择第二行', actual == (False, True))
+        non_grand = replace(grand_requirement, grand_required=False, grand_bond_effect=None,
+                            ce_id=9400480, grand_ce=None, grand_ce_ids=None)
+        actual = support_matches(non_grand, original)
+        add_report('perception:identity:non-grand-accepts-grand', grand_path, True, actual, 'observe',
+                   '未强制冠位按第一槽礼装接受冠位候选', actual is True)
+
+        mixed_path = ROOT / 'captures/2026-11-20/key/164-current.png'
+        mixed = perception.read(Frame(image=mixed_path.read_bytes(), width=1280, height=720, captured_at=0.0))
+        actual = [mixed.control(f'助战卡片第{index}行').support.grand for index in range(1, 4)]
+        add_report('perception:identity:grand-row-layouts', mixed_path, [None, True, False], actual, 'observe',
+                   '顶部裁切为布局未知，逐行区分冠位与普通候选', actual == [None, True, False])
     finally:
         perception.close()
         temporary.cleanup()
@@ -2559,6 +2590,16 @@ def check_support_refresh_confirmation_timeout():
                'transient empty rows wait; matching Louhi selected', f'{result.reason}; {controls}',
                'tap', 'second refresh returned candidates after a transient frame', ok, simulated_ocr=True)
 
+    observations = ([wrong] * 7 + [confirm] * 2) * 50 + [wrong] * 3
+    times = [index * 0.5 for index in range(len(observations))]
+    result, device, events = run_core_scenario(observations, times, plan)
+    controls = [event.data['control'] for event in events.events if event.type == 'action']
+    refresh_count = controls.count('是')
+    ok = result.reason == 'support_not_found' and refresh_count == 50
+    add_report('executor:support-refresh-limit-50', SUPPORT_IMAGE,
+               'support_not_found after exactly 50 refreshes', f'{result.reason}; refreshes={refresh_count}',
+               'stop', f'actions={len(controls)}', ok, simulated_ocr=True)
+
     empty = Observation(base_page=BasePage.SUPPORT, controls=(
         Control('列表更新', ControlKind.BUTTON, (888, 98, 972, 162), True),))
     result, device, events = run_core_scenario(
@@ -2597,7 +2638,8 @@ def check_manual_key_frames():
     with TemporaryDirectory() as directory:
         for name in ('manual-full-loop', 'manual-team-mystic-mismatch',
                      'manual-team-servant-mismatch', 'manual-team-support-ce-mismatch',
-                     'support-unknown-rows-bottom', 'costume-team-start'):
+                     'support-unknown-rows-bottom', 'costume-team-start',
+                     'grand-layout-persistently-unreadable'):
             case = get_case(name)
             try:
                 report = run_case(case, Path(directory))
