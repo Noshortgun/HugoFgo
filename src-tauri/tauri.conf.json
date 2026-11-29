@@ -36,6 +36,7 @@
       "../scripts/resource-paths.mjs": "scripts/resource-paths.mjs",
       "../scripts/resource-utils.mjs": "scripts/resource-utils.mjs",
       "../scripts/download-servant-assets.mjs": "scripts/download-servant-assets.mjs",
+      "../scripts/planned-frontline-effects.mjs": "scripts/planned-frontline-effects.mjs",
       "../scripts/download-equip-assets.mjs": "scripts/download-equip-assets.mjs",
       "../scripts/download-mystic-assets.mjs": "scripts/download-mystic-assets.mjs",
       "../executor/": "executor/",

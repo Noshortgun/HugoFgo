@@ -15,6 +15,7 @@ assert.equal(config.build.beforeDevCommand, 'npm run dev', 'Tauri 开发预览�
 for (const required of [
   'scripts/resources.mjs',
   'scripts/download-servant-assets.mjs',
+  'scripts/planned-frontline-effects.mjs',
   'scripts/download-equip-assets.mjs',
   'scripts/download-mystic-assets.mjs',
   'executor/',
