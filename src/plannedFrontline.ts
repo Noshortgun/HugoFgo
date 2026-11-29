@@ -90,6 +90,7 @@ export class PlannedFrontline {
         }
         if (effect.kind === 'moveToBack' && effect.timing === 'endTurn') this.pendingEffects.push({ slot, effect });
         if (effect.kind !== 'retreat') return;
+        if (effect.timing === 'immediate' && this.gutsPreventsRetreat(slot)) return;
         this.pendingEffects.push({ slot, effect });
       });
     });
@@ -104,7 +105,10 @@ export class PlannedFrontline {
         return;
       }
       if (pendingEffect.effect.kind === 'moveToBack') this.moveToBack(pendingEffect.slot);
-      if (pendingEffect.effect.kind === 'retreat') this.retreatWithGuts(pendingEffect.slot);
+      if (pendingEffect.effect.kind === 'retreat') {
+        if (pendingEffect.effect.timing === 'immediate') this.retreat(pendingEffect.slot);
+        else this.retreatWithGuts(pendingEffect.slot);
+      }
     });
     this.gutsBySlot.forEach((guts, slot) => {
       if (guts.turns < 0) return;
@@ -126,14 +130,16 @@ export class PlannedFrontline {
   }
 
   private retreatWithGuts(slot: number) {
+    if (!this.gutsPreventsRetreat(slot)) this.retreat(slot);
+  }
+
+  private gutsPreventsRetreat(slot: number): boolean {
     const guts = this.gutsBySlot.get(slot);
-    if (guts && guts.turns !== 0 && guts.count !== 0) {
-      if (guts.conditional) this.diagnostics.push(`槽位 ${slot + 1} 的毅力条件无法确认，计划前排按可能触发毅力保留，需要人工核对`);
-      if (guts.count > 0) guts.count -= 1;
-      if (guts.count === 0) this.gutsBySlot.delete(slot);
-      return;
-    }
-    this.retreat(slot);
+    if (!guts || guts.turns === 0 || guts.count === 0) return false;
+    if (guts.conditional) this.diagnostics.push(`槽位 ${slot + 1} 的毅力条件无法确认，计划前排按可能触发毅力保留，需要人工核对`);
+    if (guts.count > 0) guts.count -= 1;
+    if (guts.count === 0) this.gutsBySlot.delete(slot);
+    return true;
   }
 }
 
@@ -162,7 +168,7 @@ export function projectPlannedFrontline(
         const member = members[slot];
         if (slot < 0 || !member) return;
         const definition = action.kind === 'skill' ? member.skills[action.skill ?? -1] : member.noblePhantasm;
-        plan.applyEffects(slot, definition?.plannedEffects, memberSlot(action.playerTarget), member.atlasDefinitionAvailable === true && definition !== undefined);
+        plan.applyEffects(slot, definition?.plannedEffects, memberSlot(action.playerTarget), definition?.atlasDefinitionAvailable === true);
       });
       if (waveNumber < wave || turnNumber < turn) plan.endTurn();
     }
