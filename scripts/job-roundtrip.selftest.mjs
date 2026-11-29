@@ -575,6 +575,16 @@ assert.deepEqual([0, 1, 2].map((position) => unavailableProjection.slotAt(positi
   '图库不完整时不得按旧效果猜测退场');
 assert.ok(unavailableProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
   '图库不完整时必须给出需要人工核对的计划前排诊断');
+const partiallyLoadedMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...partiallyLoadedHabet, memberInstanceId: 'projected-0' } : member);
+const partiallyLoadedProjection = jobModule.projectPlannedFrontline(
+  partiallyLoadedMembers,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => partiallyLoadedProjection.slotAt(position)), [0, 1, 2],
+  '图库已加载但从者定义缺失时不得猜测退场');
+assert.ok(partiallyLoadedProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库') && diagnostic.includes('人工核对')),
+  '部分图库定义缺失时必须给出需要人工核对的计划前排诊断');
 
 const retreatCases = [
   { id: 201300, source: 'noblePhantasm', turns: 1, expected: [3, 1, 2] },
@@ -755,6 +765,23 @@ atlasImported.members.slice(0, 6).forEach((member, slot) => {
     `作业导入槽位 ${slot + 1} 必须与手动选择共用当前宝具`);
   assert.equal(member.placeholder, true, '没有内置卡目录匹配时仍需保留原有占位从者行为');
 });
+const importedPlaceholderAction = {
+  id: 1,
+  kind: 'attack',
+  title: '阿拉什 · 流星一条',
+  detail: '',
+  icon: 'buster',
+  memberInstanceId: atlasImported.members[1].memberInstanceId,
+};
+const importedPlaceholderProjection = jobModule.projectPlannedFrontline(
+  atlasImported.members,
+  { actionsBySlot: { '1-1': [importedPlaceholderAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
+);
+assert.deepEqual([0, 1, 2].map((position) => importedPlaceholderProjection.slotAt(position)), [0, 3, 2],
+  '占位显示的作业导入从者仍必须按已解析的真实 Atlas 宝具定义推演');
+assert.ok(!importedPlaceholderProjection.diagnostics.some((diagnostic) => diagnostic.includes('图库技能或宝具定义不完整')),
+  '占位显示不得让完整 Atlas 定义产生误诊断');
 
 const plannedFrontline = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
 assert.equal(plannedFrontline.orderChange(1, 3), true, '主动换人仍必须交换当前前排与候补');

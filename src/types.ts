@@ -59,6 +59,8 @@ export interface Servant {
   empty?: boolean;
   /** 来自作业文件但没有本地卡面的从者，用占位卡显示。 */
   placeholder?: boolean;
+  /** 仅供运行时判断图库定义是否完整，不写入作业文件。 */
+  atlasDefinitionAvailable?: boolean;
   grandBondEffect?: GrandBondEffect;
   grandCeTop?: GrandCeSelection[];
   grandCeMiddle?: GrandCeSelection | null;

@@ -93,6 +93,7 @@ export function assembleServantAssets(
     art: atlasAvailable ? ascension?.card ?? asset?.card ?? base.art : '',
     ceImage: atlasAvailable ? base.ceImage : '',
     placeholder: options.placeholder ?? (atlasAvailable ? (asset ? false : base.placeholder) : !base.empty),
+    atlasDefinitionAvailable: atlasAvailable && asset !== undefined,
     skills: assetSkills.length
       ? completedSkills
       : base.skills.map((skill) => ({ ...skill, plannedEffects: undefined })),

@@ -162,7 +162,7 @@ export function projectPlannedFrontline(
         const member = members[slot];
         if (slot < 0 || !member) return;
         const definition = action.kind === 'skill' ? member.skills[action.skill ?? -1] : member.noblePhantasm;
-        plan.applyEffects(slot, definition?.plannedEffects, memberSlot(action.playerTarget), !member.placeholder && definition !== undefined);
+        plan.applyEffects(slot, definition?.plannedEffects, memberSlot(action.playerTarget), member.atlasDefinitionAvailable === true && definition !== undefined);
       });
       if (waveNumber < wave || turnNumber < turn) plan.endTurn();
     }
