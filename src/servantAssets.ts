@@ -66,8 +66,8 @@ export function assembleServantAssets(
   const assetSkills = activeSkillsForLimitCount(asset?.skills ?? [], limitCount, svtId);
   const ascension = asset?.ascensionAssets?.[limitCount];
   const noblePhantasms = asset?.noblePhantasms ?? [];
-  const previousNoblePhantasm = activeNoblePhantasmForLimitCount(noblePhantasms, base.limitCount ?? limitCount, svtId);
-  const selectedNpId = options.npId ?? (base.npId === previousNoblePhantasm?.id ? undefined : base.npId);
+  const npChoiceExplicit = options.npId !== undefined || base.npChoiceExplicit === true;
+  const selectedNpId = options.npId ?? (npChoiceExplicit ? base.npId : undefined);
   const noblePhantasm = noblePhantasms.find((np) => np.id === selectedNpId)
     ?? activeNoblePhantasmForLimitCount(noblePhantasms, limitCount, svtId);
   const completedSkills: SkillDefinition[] = assetSkills.map((skill, index) => {
@@ -81,6 +81,7 @@ export function assembleServantAssets(
       name: skill.name,
       secondarySelection: skill.secondarySelection ?? (options.preserveExistingSkillMetadata ? previous.secondarySelection : undefined),
       plannedEffects: skill.plannedEffects,
+      atlasDefinitionAvailable: true,
     };
   });
 
@@ -88,15 +89,15 @@ export function assembleServantAssets(
     ...base,
     limitCount,
     npId: noblePhantasm?.id ?? options.npId ?? base.npId,
-    noblePhantasm,
+    npChoiceExplicit,
+    noblePhantasm: noblePhantasm ? { ...noblePhantasm, atlasDefinitionAvailable: true } : undefined,
     image: atlasAvailable ? ascension?.face ?? asset?.face ?? base.image : '',
     art: atlasAvailable ? ascension?.card ?? asset?.card ?? base.art : '',
     ceImage: atlasAvailable ? base.ceImage : '',
     placeholder: options.placeholder ?? (atlasAvailable ? (asset ? false : base.placeholder) : !base.empty),
-    atlasDefinitionAvailable: atlasAvailable && asset !== undefined,
     skills: assetSkills.length
       ? completedSkills
-      : base.skills.map((skill) => ({ ...skill, plannedEffects: undefined })),
+      : base.skills.map((skill) => ({ ...skill, plannedEffects: undefined, atlasDefinitionAvailable: false })),
   };
 }
 

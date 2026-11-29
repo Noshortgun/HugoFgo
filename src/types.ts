@@ -28,6 +28,8 @@ export interface SkillDefinition {
   target: SkillTarget;
   secondarySelection?: SkillSecondarySelection;
   plannedEffects?: PlannedFrontlineEffect[];
+  /** 仅供运行时判断当前定义是否来自图库，不写入作业文件。 */
+  atlasDefinitionAvailable?: boolean;
 }
 
 export type GrandBondEffect = 'original' | 'np50';
@@ -43,7 +45,16 @@ export interface Servant {
   svtId?: number;
   limitCount?: number;
   npId?: number;
-  noblePhantasm?: { id: number; name: string; card: string; plannedEffects?: PlannedFrontlineEffect[] };
+  /** 仅供运行时区分显式宝具选择与当前默认，不写入作业文件。 */
+  npChoiceExplicit?: boolean;
+  noblePhantasm?: {
+    id: number;
+    name: string;
+    card: string;
+    plannedEffects?: PlannedFrontlineEffect[];
+    /** 仅供运行时判断当前定义是否来自图库，不写入作业文件。 */
+    atlasDefinitionAvailable?: boolean;
+  };
   name: string;
   role: string;
   image: string;
@@ -59,8 +70,6 @@ export interface Servant {
   empty?: boolean;
   /** 来自作业文件但没有本地卡面的从者，用占位卡显示。 */
   placeholder?: boolean;
-  /** 仅供运行时判断图库定义是否完整，不写入作业文件。 */
-  atlasDefinitionAvailable?: boolean;
   grandBondEffect?: GrandBondEffect;
   grandCeTop?: GrandCeSelection[];
   grandCeMiddle?: GrandCeSelection | null;
