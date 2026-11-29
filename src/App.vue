@@ -3,8 +3,9 @@ import { computed, onErrorCaptured, onMounted, onUnmounted, ref, watch } from 'v
 import { atlasMysticCodes, atlasServants, loadAtlas, lookupAtlas, lookupAtlasById } from './atlas';
 import { equipsById, equipsList, loadEquips } from './equips';
 import type { FallbackScope, FallbackStrategy, HugoFgoJob, MysticCode, PlanSnapshot, Servant } from './types';
-import { emptyServant, mysticCodes, standardSkills, team } from './data';
-import { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount, applyFormation, assertSupportedWaveCount, buildJobFile, createEmptyPlanSnapshot, jobToSnapshot, moveSupportMarker, normalizeSupportMember, parseJobFile, remapPlanMember, removePlanMember } from './job';
+import { emptyServant, mysticCodes, team } from './data';
+import { applyFormation, assertSupportedWaveCount, buildJobFile, createEmptyPlanSnapshot, jobToSnapshot, moveSupportMarker, normalizeSupportMember, parseJobFile, remapPlanMember, removePlanMember } from './job';
+import { assembleServantAssets, servantChoicesFromAtlas } from './servantAssets';
 import { convertChaldeaTeam, fetchChaldeaTeam, loadChaldeaCatalog, loadSecondaryCatalog, parseChaldeaRef } from './chaldea';
 import { deleteJobFromLibrary, jobLibraryReadOnly, jobNameForMembers, listSavedJobs, readJobFromLibrary, saveJobToLibrary, type SavedJobEntry } from './jobLibrary';
 import defaultJobSource from '../jobs/娄希、娄希、奥伯龙.json';
@@ -46,32 +47,7 @@ const savedFallbackByWave = ref<Record<number, FallbackStrategy | null>>(cloneSt
 const strategyRevision = ref(0);
 const savedStrategyRevision = ref(0);
 const strategyDirty = computed(() => strategyRevision.value !== savedStrategyRevision.value);
-const servantChoices = computed<Servant[]>(() => {
-  if (!atlasServants.value.length) return team.map((member) => ({ ...member, image: '', art: '', ceImage: '', placeholder: true }));
-  return atlasServants.value.filter((servant) => (servant.type === 'normal' || servant.type === 'heroine') && servant.collectionNo > 0).map((servant) => {
-    const assetSkills = activeSkillsForLimitCount(servant.skills, 4);
-    const ascension = servant.ascensionAssets?.[4];
-    return {
-      memberInstanceId: `catalog-${servant.id}`,
-      svtId: servant.id,
-      limitCount: 4,
-      name: servant.name,
-      role: servant.classLabel,
-      image: ascension?.face ?? servant.face ?? '',
-      art: ascension?.card ?? servant.card ?? '',
-      level: '',
-      ce: '',
-      ceImage: '',
-      skills: standardSkills().map((definition, index) => ({
-        ...definition,
-        iconUrl: assetSkills[index]?.icon ?? undefined,
-        target: assetSkills[index]?.target ?? definition.target,
-        name: assetSkills[index]?.name,
-        secondarySelection: assetSkills[index]?.secondarySelection,
-      })),
-    };
-  });
-});
+const servantChoices = computed<Servant[]>(() => servantChoicesFromAtlas(atlasServants.value));
 /** 选择器优先展示完整图库；没有图库时回落到内置两套。 */
 const allMysticCodes = computed<MysticCode[]>(() => (atlasMysticCodes.value.length ? atlasMysticCodes.value : mysticCodes));
 /** 导入作业时两套 id 都要能解析（旧作业用 default / order-change）。 */
@@ -196,35 +172,21 @@ function selectServant(index: number, servant: Servant) {
   const current = members.value[index];
   const limitCount = current.svtId === servant.svtId ? current.limitCount ?? servant.limitCount ?? 4 : servant.limitCount ?? 4;
   const memberInstanceId = `member-${nextMemberInstanceId++}`;
-  members.value[index] = { ...current, ...servant, limitCount, memberInstanceId, support: current.support, supportRequired: current.support ? true : false, grandRequired: current.grandRequired, empty: false };
+  const selected = { ...current, ...servant, limitCount, memberInstanceId, support: current.support, supportRequired: current.support ? true : false, grandRequired: current.grandRequired, empty: false };
+  members.value[index] = assembleServantAssets(selected, lookupAtlasById(servant.svtId), limitCount, {
+    atlasAvailable: atlasServants.value.length > 0,
+    placeholder: !atlasServants.value.length,
+  });
   remapSavedPlanMember(current.memberInstanceId, memberInstanceId);
   picker.value = null;
   syncFallbackOrders();
 }
 function resolveMemberAssets(member: Servant, limitCount: number): Servant {
   const asset = lookupAtlasById(member.svtId);
-  const assetSkills = activeSkillsForLimitCount(asset?.skills ?? [], limitCount, member.svtId);
-  const ascension = asset?.ascensionAssets?.[limitCount];
-  const noblePhantasm = activeNoblePhantasmForLimitCount(asset?.noblePhantasms ?? [], limitCount, member.svtId);
-  return {
-    ...member,
-    limitCount,
-    npId: noblePhantasm?.id ?? member.npId,
-    noblePhantasm,
-    image: atlasServants.value.length ? ascension?.face ?? asset?.face ?? member.image : '',
-    art: atlasServants.value.length ? ascension?.card ?? asset?.card ?? member.art : '',
-    ceImage: atlasServants.value.length ? member.ceImage : '',
-    placeholder: !atlasServants.value.length && !member.empty,
-    skills: assetSkills.length
-      ? assetSkills.map((skill, skillIndex) => ({
-          icon: member.skills[skillIndex]?.icon ?? standardSkills()[skillIndex].icon,
-          iconUrl: skill.icon ?? undefined,
-          target: skill.target ?? member.skills[skillIndex]?.target ?? standardSkills()[skillIndex].target,
-          name: skill.name,
-          secondarySelection: skill.secondarySelection,
-        }))
-      : member.skills,
-  };
+  return assembleServantAssets(member, asset, limitCount, {
+    atlasAvailable: atlasServants.value.length > 0,
+    placeholder: !asset && !member.empty,
+  });
 }
 function changeAscension(index: number, limitCount: number) {
   members.value[index] = resolveMemberAssets(members.value[index], limitCount);

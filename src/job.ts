@@ -14,39 +14,10 @@ import type {
 } from './types';
 import { emptyServant, standardSkills } from './data';
 import { lookupAtlasById, type AtlasServant } from './atlas';
+import { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount, assembleServantAssets } from './servantAssets';
 import type { EquipInfo } from './equips';
 
-const fallbackIcons = ['skill_00400', 'skill_00403', 'skill_00700'];
-
-function latestSkillByPriority(skills: AtlasServant['skills'], num: number, priority?: number) {
-  const candidates = skills.filter((skill) => skill.num === num && (priority === undefined || skill.priority === priority));
-  return candidates.sort((left, right) => (right.priority ?? 0) - (left.priority ?? 0))[0] ?? skills.find((skill) => skill.num === num);
-}
-
-export function activeSkillsForLimitCount(skills: AtlasServant['skills'], limitCount = 4, svtId?: number): AtlasServant['skills'] {
-  if (svtId === 800100) {
-    const priorities = limitCount <= 2 ? [1, 1, 1] : limitCount === 3 ? [3, 7, 8] : [7, 10, 7];
-    return priorities.map((priority, index) => latestSkillByPriority(skills, index + 1, priority)).filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
-  }
-  if (svtId === 4000100) {
-    const priority = limitCount < 3 ? 1 : 2;
-    return [1, 2, 3].map((num) => latestSkillByPriority(skills, num, priority)).filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
-  }
-  const bySlot = new Map<number, AtlasServant['skills'][number]>();
-  skills.forEach((skill) => {
-    const previous = bySlot.get(skill.num);
-    if (!previous || (skill.priority ?? 0) >= (previous.priority ?? 0)) bySlot.set(skill.num, skill);
-  });
-  return [...bySlot.values()].sort((left, right) => left.num - right.num).slice(0, 3);
-}
-
-export function activeNoblePhantasmForLimitCount(noblePhantasms: NonNullable<AtlasServant['noblePhantasms']>, limitCount = 4, svtId?: number) {
-  if (svtId === 800100) {
-    const npId = limitCount <= 2 ? 800104 : limitCount === 3 ? 800106 : 800197;
-    return noblePhantasms.find((np) => np.id === npId) ?? noblePhantasms[0];
-  }
-  return [...noblePhantasms].sort((left, right) => (right.priority ?? 0) - (left.priority ?? 0))[0];
-}
+export { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount } from './servantAssets';
 
 export function ascensionOptionsFor(member: Servant): number[] {
   if (member.svtId === 4000100) return [1, 3];
@@ -505,55 +476,32 @@ export function applyFormation(
     } else {
       const known = catalog.find((servant) => servant.name === name && (!entry.role || servant.role === entry.role));
       const asset = assets?.(name, entry.role);
-      const assetSkills = activeSkillsForLimitCount(asset?.skills ?? [], entry.limitCount ?? 4, entry.svtId);
-      const ascension = asset?.ascensionAssets?.[entry.limitCount ?? 4];
-      const noblePhantasm = asset?.noblePhantasms?.find((np) => np.id === entry.npId) ?? activeNoblePhantasmForLimitCount(asset?.noblePhantasms ?? [], entry.limitCount ?? 4, entry.svtId);
-      if (known) {
-        members[entry.slot] = {
-          ...known,
-          skills: known.skills.map((skill, index) => ({ ...skill, iconUrl: assetSkills[index]?.icon ?? skill.iconUrl, target: assetSkills[index]?.target ?? skill.target, name: assetSkills[index]?.name, secondarySelection: assetSkills[index]?.secondarySelection ?? skill.secondarySelection, plannedEffects: assetSkills[index]?.plannedEffects })),
-          image: ascension?.face ?? asset?.face ?? known.image,
-          art: ascension?.card ?? asset?.card ?? known.art,
-          memberInstanceId: nextInstanceId(),
-          limitCount: entry.limitCount ?? 4,
-          npId: noblePhantasm?.id ?? entry.npId,
-          noblePhantasm,
-
-          support: entry.support ?? false,
-          supportRequired: entry.support ? (entry.supportRequired ?? true) : false,
-          grandRequired: entry.grandRequired ?? false,
-        };
-      } else {
-        const skills = assetSkills.length
-          ? assetSkills.map((skill, index) => ({
-              icon: fallbackIcons[index % fallbackIcons.length],
-              iconUrl: skill.icon ?? undefined,
-              target: skill.target ?? 'allAllies',
-              name: skill.name,
-              secondarySelection: skill.secondarySelection,
-              plannedEffects: skill.plannedEffects,
-            }))
-          : standardSkills();
-        members[entry.slot] = {
-          memberInstanceId: nextInstanceId(),
-          limitCount: entry.limitCount ?? 4,
-          npId: noblePhantasm?.id ?? entry.npId,
-          noblePhantasm,
-
-          name,
-          role: entry.role ?? '',
-          image: ascension?.face ?? asset?.face ?? '',
-          art: ascension?.card ?? asset?.card ?? '',
-          level: '',
-          ce: '',
-          ceImage: '',
-          skills,
-          support: entry.support ?? false,
-          supportRequired: entry.support ? (entry.supportRequired ?? true) : false,
-          grandRequired: entry.grandRequired ?? false,
-          placeholder: true,
-        };
-      }
+      const limitCount = entry.limitCount ?? 4;
+      const identity = {
+        memberInstanceId: nextInstanceId(),
+        support: entry.support ?? false,
+        supportRequired: entry.support ? (entry.supportRequired ?? true) : false,
+        grandRequired: entry.grandRequired ?? false,
+      };
+      const base: Servant = known
+        ? { ...known, ...identity }
+        : {
+            ...identity,
+            name,
+            role: entry.role ?? '',
+            image: '',
+            art: '',
+            level: '',
+            ce: '',
+            ceImage: '',
+            skills: standardSkills(),
+            placeholder: true,
+          };
+      members[entry.slot] = assembleServantAssets(base, asset, limitCount, {
+        npId: entry.npId,
+        placeholder: known ? (assets ? !asset : known.placeholder) : true,
+        preserveExistingSkillMetadata: Boolean(known),
+      });
     }
 
     const member = members[entry.slot];

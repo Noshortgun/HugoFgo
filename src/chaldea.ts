@@ -2,6 +2,7 @@ import type { FallbackStrategy, HugoFgoJob, JobAction, JobCard, JobFormationSlot
 import type { EquipInfo } from './equips';
 import { fetchResourceJson, resourceRegion, type Region } from './resources';
 import { PlannedFrontline, type PlannedFrontlineEffect } from './plannedFrontline';
+import { activeNoblePhantasmForLimitCount, activeSkillsForLimitCount } from './servantAssets';
 
 interface SecondarySkill {
   num: number;
@@ -223,12 +224,12 @@ export function convertChaldeaTeam(
     current.actions.push(action);
   };
   const skillDefinitionForSlot = (slot: number | undefined, skill: number) => {
-    const svtId = slot === undefined ? undefined : formation[slot]?.svtId;
-    return svtId === undefined ? undefined : secondaryCatalog[svtId]?.skills
-      .filter((definition) => definition.num === skill + 1)
-      .reduce<SecondarySkill | undefined>((selected, definition) => (
-        !selected || (definition.priority ?? 0) > (selected.priority ?? 0) ? definition : selected
-      ), undefined);
+    if (slot === undefined) return undefined;
+    const svtId = formation[slot]?.svtId;
+    if (svtId === undefined) return undefined;
+    const definitions = secondaryCatalog[svtId]?.skills ?? [];
+    return activeSkillsForLimitCount(definitions, formation[slot]?.limitCount ?? 4, svtId)
+      .find((definition) => definition.num === skill + 1);
   };
 
   (data.actions ?? []).forEach((action) => {
@@ -285,7 +286,7 @@ export function convertChaldeaTeam(
         memberSlot: skillSlot,
         playerTargetSlot: targetSlot,
       });
-      if (skillSlot !== undefined) frontline.applyEffects(skillSlot, definition?.plannedEffects, sourceTargetSlot);
+      if (skillSlot !== undefined) frontline.applyEffects(skillSlot, definition?.plannedEffects, sourceTargetSlot, definition !== undefined);
       return;
     }
 
@@ -297,8 +298,9 @@ export function convertChaldeaTeam(
       if (attack.isTD) {
         const svtId = attackSlot === undefined ? undefined : formation[attackSlot]?.svtId;
         const npId = attackSlot === undefined ? undefined : formation[attackSlot]?.npId;
-        const noblePhantasm = svtId === undefined ? undefined : secondaryCatalog[svtId]?.noblePhantasms
-          ?.find((candidate) => candidate.id === npId);
+        const noblePhantasms = svtId === undefined ? undefined : secondaryCatalog[svtId]?.noblePhantasms;
+        const noblePhantasm = noblePhantasms?.find((candidate) => candidate.id === npId)
+          ?? (svtId === undefined || attackSlot === undefined ? undefined : activeNoblePhantasmForLimitCount(noblePhantasms ?? [], formation[attackSlot]?.limitCount ?? 4, svtId));
         pushAction({
           kind: 'attack',
           title: `${slotName(attackSlot ?? attack.svt)} · ${noblePhantasm?.name ?? '宝具'}`,
@@ -308,7 +310,7 @@ export function convertChaldeaTeam(
         });
         if (attackSlot !== undefined) {
           current.npPositions[attackSlot] = Math.min(3, index + 1) as NpPosition;
-          frontline.applyEffects(attackSlot, noblePhantasm?.plannedEffects);
+          frontline.applyEffects(attackSlot, noblePhantasm?.plannedEffects, undefined, noblePhantasm !== undefined);
         }
         return;
       }

@@ -78,13 +78,15 @@ npm run data:query -- counts
 npm run resources:update      # 下载 CN 缺失素材、生成索引与清单
 npm run resources:update -- --region JP
 npm run resources:verify      # 校验本地文件 SHA-256
-npm run resources:contract    # 校验清单包含运行时必需类别
+npm run resources:contract    # 校验必需类别及 CN 计划前排夹具/完整索引
 npm run resources:selftest    # 校验任务映射、类别合约和清单哈希逻辑
 ```
 
 Windows 安装版由桌面壳启动随包 Node.js 执行同一资源管线，不需要用户安装 Node.js。开发期读写项目 `data/<区服>/`；安装版读写应用数据目录。安装包不包含图库或 Atlas 原始元数据，空库首次更新完成后编队界面会重新加载。
 
-修改 `scripts/asset-jobs.mjs` 的资源类别后，必须运行 `resources:update` 并提交新的 `data/CN/resource-manifest.json`。`resources:contract` 和 `resources:selftest` 不需要本地图库或网络，已纳入 `npm run verify`。
+`scripts/fixtures/planned-frontline-atlas-cn.json` 是从真实 CN Atlas 派生的计划前排小夹具，包含当前 9 名退场从者、1 名普通从者及效果提取所需的最小原始字段。作业往返回归只读取这份已跟踪夹具，不依赖本地完整大 JSON；CN `resources:contract` 会把它与完整本地 `assets/atlas/index.json` 逐字段比较，核对完整索引的退场从者集合，并用完整原始 Atlas（存在时）或夹具内的原始字段检查生成规则漂移。
+
+修改 `scripts/asset-jobs.mjs` 的资源类别后，必须运行 `resources:update` 并提交新的 `data/CN/resource-manifest.json`。`resources:selftest` 不需要本地图库或网络，已纳入 `npm run verify`；CN `resources:contract` 需要完整本地 Atlas 索引，但不是干净 CI 中作业往返回归的前置条件。
 
 ## 6. 引用检查与证据边界
 
