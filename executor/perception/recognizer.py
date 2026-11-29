@@ -379,7 +379,7 @@ class Perception:
         """同步读取当前帧字段；timeout 只为兼容调用方保留，不会排队或等待。"""
         started = self._clock()
         wanted = tuple(dict.fromkeys(names))
-        unknown = [name for name in wanted if name not in IMAGE_FIELDS]
+        unknown = [name for name in wanted if name not in (*IMAGE_FIELDS, 'battle_skill_slots')]
         if unknown:
             raise ValueError(f'未知字段 {unknown}；可选 {list(IMAGE_FIELDS)}')
 
@@ -400,7 +400,11 @@ class Perception:
             cached = replace(latest, evidence={**latest.evidence, 'field_cache_hit': 1.0})
             return _with_turn_boundary(cached)
 
-        fields = self._digits.read(evidence.decode_frame(frame), missing)
+        image = evidence.decode_frame(frame)
+        digit_fields = tuple(name for name in missing if name in IMAGE_FIELDS)
+        fields = self._digits.read(image, digit_fields) if digit_fields else {}
+        if 'battle_skill_slots' in missing:
+            fields['battle_skill_slots'] = self._identities.battle_skill_slots(image)
         elapsed_ms = (self._clock() - started) * 1000.0
         observation = self._with_crit(latest.with_fields(fields))
         observation = replace(observation, evidence={**observation.evidence,

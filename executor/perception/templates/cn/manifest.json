@@ -295,10 +295,10 @@
       "file": "battle_chrome.png",
       "source": "captures/2026-11-20/key/battle-wave1.png",
       "roi": [
-        1116,
-        137,
-        1270,
-        275
+        1130,
+        155,
+        1255,
+        260
       ],
       "threshold": 0.6
     },
@@ -440,6 +440,21 @@
       "file": "np_arts.png",
       "source": "captures/2026-11-19-ember/key/11-np-selected.png",
       "threshold": 0.65
+    },
+    "command_quick": {
+      "file": "command_quick.png",
+      "source": "captures/2026-11-29/key/card-phantom-np-slots.png",
+      "threshold": 0.8
+    },
+    "command_buster": {
+      "file": "command_buster.png",
+      "source": "captures/2026-11-29/key/card-phantom-np-slots.png",
+      "threshold": 0.8
+    },
+    "command_arts": {
+      "file": "command_arts.png",
+      "source": "captures/2026-11-29/key/card-phantom-np-slots.png",
+      "threshold": 0.8
     },
     "skill_cooldown": {
       "file": "skill_cooldown.png",
@@ -606,6 +621,16 @@
         661,
         255,
         675
+      ]
+    },
+    "np/2-dim": {
+      "file": "digits/np-2-dim.png",
+      "source": "captures/2026-11-23/key/manual-w3-t1-cards-25.png",
+      "box": [
+        245,
+        660,
+        256,
+        676
       ]
     },
     "np/3": {

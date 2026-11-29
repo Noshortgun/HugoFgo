@@ -453,17 +453,18 @@ const autoFillCatalog = Object.fromEntries(autoFillSource.formation.filter((entr
   .map((entry) => [entry.svtId, { id: entry.svtId, name: entry.name, classLabel: entry.role }]));
 const autoFillConverted = jobModule.convertChaldeaTeam(autoFillTeam, autoFillCatalog, undefined, {
   404200: { id: 404200, skills: [
-    { num: 1, name: '幸运的纺线 A' },
-    { num: 2, name: '速缝的纺线 B' },
-    { num: 3, name: '新娘的守护者 EX', plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'endTurn', rate: 5000 }] },
+    { num: 1, name: '幸运的纺线 A', target: 'ally' },
+    { num: 2, name: '速缝的纺线 B', target: 'self' },
+    { num: 3, name: '新娘的守护者 EX', target: 'ally', plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'endTurn', rate: 5000 }] },
   ] },
   500800: { id: 500800, skills: [
-    { num: 1, name: '梦幻魅力 A' },
-    { num: 2, name: '幻术 A' },
-    { num: 2, name: '幻术 A+', condQuestId: 94099421, priority: 2 },
-    { num: 3, name: '英雄塑造 EX' },
+    { num: 1, name: '梦幻魅力 A', target: 'allAllies' },
+    { num: 2, name: '幻术 A', target: 'allAllies' },
+    { num: 2, name: '幻术 A+', target: 'allAllies', condQuestId: 94099421, priority: 2 },
+    { num: 3, name: '英雄塑造 EX', target: 'ally' },
   ] },
 });
+assert.equal(autoFillConverted.strategy.allowNp, false, 'Chaldea 导入的补刀策略默认不得自动使用宝具');
 const replacementSkills = autoFillConverted.waves.slice(1).flatMap((wave) => wave.turns)
   .flatMap((turn) => turn.actions).filter((action) => action.kind === 'skill' && action.memberSlot === 0);
 assert.deepEqual(replacementSkills.map((action) => action.memberSlot), [], '哈贝特洛特回合结束退场后不得继续接收位置 0 的技能');
@@ -474,7 +475,21 @@ assert.deepEqual(merlinSkills.map((action) => ({ skill: action.skill, title: act
   { skill: 1, title: '梅林 · 幻术 A+' },
   { skill: 2, title: '梅林 · 英雄塑造 EX' },
 ], '第二面与第三面的位置 0 技能必须使用图库中梅林的真实技能名称与索引');
-assert.ok(merlinSkills.every((action) => action.playerTargetSlot === 1), '补位后的梅林技能必须保留原有己方目标引用');
+assert.deepEqual(merlinSkills.map((action) => action.playerTargetSlot), [undefined, undefined, 1],
+  '补位后只保留单体己方技能目标；全体技能不得要求额外的目标选择');
+const habeSkills = autoFillConverted.waves[0].turns[0].actions.filter((action) => action.kind === 'skill');
+assert.equal(habeSkills[0].playerTargetSlot, undefined, '自身技能不得复制 Chaldea 模拟上下文中的 playerTarget');
+assert.equal(habeSkills[0].detail, '目标：自身', '自身技能必须显示真实目标类型');
+assert.equal(habeSkills[1].playerTargetSlot, 1, '单体己方技能必须保留并映射实际目标');
+const masterTargetConverted = jobModule.convertChaldeaTeam(autoFillTeam, autoFillCatalog, undefined, {
+  404200: { id: 404200, skills: [
+    { num: 2, name: '速缝的纺线 B', target: 'self' },
+    { num: 3, name: '新娘的守护者 EX', target: 'ally', plannedEffects: [{ kind: 'retreat', target: 'self', timing: 'endTurn', rate: 5000 }] },
+  ] },
+}, ['ally', 'ally', 'ally']);
+const masterTarget = masterTargetConverted.waves[2].turns[0].actions.find((action) => action.kind === 'master');
+assert.equal(masterTarget.playerTargetSlot, 1, '御主单体技能必须按礼装图库保留目标，不能等待不存在的自动返回');
+assert.equal(masterTarget.detail, '目标：谜之代行者C.I.E.L', '御主技能目标必须映射到当前前排的 C.I.E.L');
 
 const plannedFrontline = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
 assert.equal(plannedFrontline.orderChange(1, 3), true, '主动换人仍必须交换当前前排与候补');

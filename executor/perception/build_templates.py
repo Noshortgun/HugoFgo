@@ -55,6 +55,7 @@ DIGITS: tuple[DigitSource, ...] = (
     DigitSource('np', 1, 'captures/2026-11-23/key/manual-w1-t1-after-s3-07.png', (552, 661, 558, 675)),
     DigitSource('np', 1, 'captures/2026-11-22/key/card-crit-40-100-70-30-40.png', (235, 661, 242, 675), 'dim'),
     DigitSource('np', 2, 'captures/2026-11-20/key/battle-wave1.png', (245, 661, 255, 675)),
+    DigitSource('np', 2, 'captures/2026-11-23/key/manual-w3-t1-cards-25.png', (245, 660, 256, 676), 'dim'),
     DigitSource('np', 3, 'captures/2026-11-22/key/card-crit-40-100-70-30-40.png', (894, 660, 905, 676)),
     DigitSource('np', 4, 'captures/2026-11-23/key/manual-w1-t1-after-s3-07.png', (244, 661, 255, 675)),
     DigitSource('np', 5, 'captures/2026-11-23/key/manual-w2-t1-cards-14.png', (564, 661, 575, 676)),
@@ -106,7 +107,7 @@ SOURCES: tuple[AnchorSource, ...] = (
     AnchorSource('class_info', 'captures/2026-11-20/key/09-class-filter.png', (385, 130, 458, 151), 25, 0.62),
     AnchorSource('battle_status_change_detail', 'captures/2026-11-22/key/battle-status-change-detail.png', (540, 174, 740, 211), 30, 0.6),
     AnchorSource('battle_menu', 'captures/2026-11-20/key/55-battle-menu.png', (708, 365, 855, 395), 25, 0.6),
-        AnchorSource('battle_chrome', 'captures/2026-11-20/key/battle-wave1.png', (1141, 162, 1245, 250), 25, 0.6),
+        AnchorSource('battle_chrome', 'captures/2026-11-20/key/battle-wave1.png', (1155, 180, 1230, 235), 25, 0.6),
     AnchorSource('support_party_confirm', 'captures/2026-11-19-ember/34-grand-support-confirm.png', (965, 12, 1267, 57), 25, 0.6),
     AnchorSource('master_equipment', 'captures/2026-11-19-mystic/key/01-mystic-combat.png', (1049, 7, 1266, 61), 25, 0.6),
     AnchorSource('result_bond', 'captures/2026-11-20/key/result.png', (80, 169, 300, 205), 30, 0.6),
@@ -135,6 +136,10 @@ def read_image(path: Path) -> np.ndarray:
 EMBLEMS = (
     # (name, source, box, threshold)
     ('np_arts', 'captures/2026-11-19-ember/key/11-np-selected.png', (330, 250, 430, 350), 0.65),
+    # 普通指令卡只比对「迅击 / 力击 / 技击」文字图标，搜索窗允许少量位移。
+    ('command_quick', 'captures/2026-11-29/key/card-phantom-np-slots.png', (81, 540, 176, 590), 0.8),
+    ('command_buster', 'captures/2026-11-29/key/card-phantom-np-slots.png', (336, 540, 431, 590), 0.8),
+    ('command_arts', 'captures/2026-11-29/key/card-phantom-np-slots.png', (846, 540, 941, 590), 0.8),
     # 冷却中图标的「剩余」二字，数字逐技能不同，不参与匹配。
     ('skill_cooldown', 'captures/2026-11-23/key/skill-cooldowns.png', (213, 601, 246, 616), 0.6),
 )

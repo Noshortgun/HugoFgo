@@ -1,4 +1,4 @@
-import type { FallbackStrategy, HugoFgoJob, JobAction, JobCard, JobFormationSlot, JobTurn, JobWave, NpPosition, SelectedSkillOption, SkillSecondarySelection } from './types';
+import type { FallbackStrategy, HugoFgoJob, JobAction, JobCard, JobFormationSlot, JobTurn, JobWave, NpPosition, SelectedSkillOption, SkillSecondarySelection, SkillTarget } from './types';
 import type { EquipInfo } from './equips';
 import { fetchResourceJson, resourceRegion, type Region } from './resources';
 import { PlannedFrontline, type PlannedFrontlineEffect } from './plannedFrontline';
@@ -6,6 +6,7 @@ import { PlannedFrontline, type PlannedFrontlineEffect } from './plannedFrontlin
 interface SecondarySkill {
   num: number;
   name?: string;
+  target?: SkillTarget;
   priority?: number;
   condQuestId?: number;
   condQuestPhase?: number;
@@ -168,6 +169,7 @@ export function convertChaldeaTeam(
   catalog: Record<number, ChaldeaServantInfo>,
   equips?: Map<number, EquipInfo>,
   secondaryCatalog: SecondaryCatalog = {},
+  mysticSkillTargets?: SkillTarget[],
 ): HugoFgoJob {
   const data = team.data ?? {};
   const onField = data.team?.onFieldSvts ?? [];
@@ -249,32 +251,41 @@ export function convertChaldeaTeam(
           frontline.orderChange(outSlot, inSlot);
           return;
         }
+        const skill = action.skill ?? 0;
+        const targetSlot = mysticSkillTargets?.[skill] === 'ally' && action.options?.playerTarget !== undefined
+          ? frontline.slotAt(action.options.playerTarget)
+          : undefined;
         pushAction({
           kind: 'master',
-          title: `御主礼装 · 技能 ${(action.skill ?? 0) + 1}`,
-          detail: '御主礼装技能',
+          title: `御主礼装 · 技能 ${skill + 1}`,
+          detail: targetSlot === undefined ? '御主礼装技能' : `目标：${slotName(targetSlot)}`,
           icon: 'skill_00400',
-          skill: action.skill ?? 0,
+          skill,
+          playerTargetSlot: targetSlot,
         });
         return;
       }
-      const targetSlot = frontline.slotAt(action.options?.playerTarget ?? 0);
+      const sourceTargetSlot = action.options?.playerTarget === undefined ? undefined : frontline.slotAt(action.options.playerTarget);
       const skillSlot = frontline.slotAt(action.svt);
       const skill = action.skill ?? 0;
       const definition = skillDefinitionForSlot(skillSlot, skill);
+      const targetType = definition?.target;
+      const keepPlayerTarget = targetType === 'ally' || (!targetType && sourceTargetSlot !== undefined);
+      const targetSlot = keepPlayerTarget ? sourceTargetSlot : undefined;
+      const targetDetail = targetType === 'self' ? '目标：自身'
+        : targetType === 'allAllies' ? '目标：己方全体'
+          : targetType === 'enemy' || targetType === 'allEnemies' ? '目标：敌方'
+            : `目标：${slotName(targetSlot ?? frontline.slotAt(0) ?? 0)}`;
       pushAction({
         kind: 'skill',
         title: `${slotName(skillSlot ?? action.svt)} · ${definition?.name ?? `${skill + 1} 技能`}`,
-        detail: `目标：${slotName(targetSlot ?? frontline.slotAt(0) ?? 0)}`,
+        detail: targetDetail,
         icon: localIcons[skill % localIcons.length],
         skill: action.skill,
         memberSlot: skillSlot,
         playerTargetSlot: targetSlot,
       });
-      if (skillSlot !== undefined) {
-        const effectTarget = action.options?.playerTarget === undefined ? undefined : targetSlot;
-        frontline.applyEffects(skillSlot, definition?.plannedEffects, effectTarget);
-      }
+      if (skillSlot !== undefined) frontline.applyEffects(skillSlot, definition?.plannedEffects, sourceTargetSlot);
       return;
     }
 
@@ -403,7 +414,7 @@ export function convertChaldeaTeam(
   const mysticCodeId = data.team?.mysticCode?.mysticCodeId;
   const orderedFrontline = formation.slice(0, 3).filter((entry) => entry.name.trim());
   const fallbackStrategy: FallbackStrategy = {
-    allowNp: true,
+    allowNp: false,
     servantOrder: orderedFrontline.map((entry) => entry.name),
     servantOrderSlots: orderedFrontline.map((entry) => entry.slot),
     cards: 'buster',

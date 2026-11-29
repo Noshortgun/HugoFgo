@@ -111,7 +111,7 @@ Schema 不允许未列出的顶层字段。桌面编辑器显式保存时会保�
 
 | 字段 | 含义 |
 | --- | --- |
-| `allowNp` | 补刀时是否允许使用宝具 |
+| `allowNp` | 补刀时是否允许使用宝具；默认 `false`，Chaldea 导入也保持关闭 |
 | `servantOrder` | 普通指令卡按从者名称排列的先后顺序，不包含宝具卡 |
 | `servantOrderSlots` | 普通指令卡按槽位排列的先后顺序，可区分同名从者，不包含宝具卡 |
 | `cards` | `buster / arts / quick / balanced` 选卡倾向 |

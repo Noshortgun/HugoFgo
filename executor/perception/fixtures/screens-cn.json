@@ -419,6 +419,20 @@
         "攻击",
         "战斗跳过"
       ]
+    },
+    {
+      "file": "captures/2026-11-29/key/battle-skill-unconfirmed-hud.png",
+      "base": "battle",
+      "variants": [],
+      "overlays": [],
+      "actionable": true,
+      "basis": "annotated",
+      "actionableControls": [
+        "攻击",
+        "战斗菜单",
+        "御主技能",
+        "从者1技能2"
+      ]
     }
   ],
   "crossSession": [

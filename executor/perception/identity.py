@@ -48,8 +48,11 @@ class IdentityMatcher:
         self._command_templates: list[CommandTemplate] | None = None
         self._orb_command_templates: list[CommandTemplate] | None = None
         self._support_tag: np.ndarray | None = None
+        self._command_type_templates: dict[str, np.ndarray | None] | None = None
         self._grand_marker: np.ndarray | None = None
         self._formation_slots: dict[tuple[int, bool], int] = {}
+        self._formation_servants: dict[int, int] = {}
+        self._battle_skill_templates: dict[int, tuple[np.ndarray, ...]] | None = None
         self._specified_slots: frozenset[int] | None = None
         self._has_empty_slots = False
         self._support_slot = 0
@@ -73,6 +76,9 @@ class IdentityMatcher:
             key = (member.svt_id, member.support)
             slots[key] = member.slot if key not in slots else -1
         self._formation_slots = slots
+        self._formation_servants = {member.slot: member.svt_id for member in formation
+                                    if member.svt_id is not None}
+        self._battle_skill_templates = None
         self._specified_slots = frozenset(member.slot for member in formation if member.name.strip())
         self._has_empty_slots = any(not member.name.strip() for member in formation)
         self._support_slot = next((member.slot for member in formation if member.support), 0)
@@ -428,6 +434,31 @@ class IdentityMatcher:
             return None
         return ranked[0][0]
 
+    def _command_type(self, gray: np.ndarray, box: tuple[int, int, int, int]) -> str | None:
+        if self._command_type_templates is None:
+            self._command_type_templates = {
+                card_type: self._read(cn.TEMPLATE_DIR / f'command_{card_type}.png')
+                for card_type in ('quick', 'buster', 'arts')
+            }
+        templates = self._command_type_templates
+        if any(patch is None for patch in templates.values()):
+            return None
+        x1, y1, _x2, _y2 = box
+        top, left, bottom, right = cn.COMMAND_TYPE_QUERY_OFFSETS
+        query = gray[y1 + top:y1 + bottom, x1 + left:x1 + right]
+        scores = {}
+        for card_type, patch in templates.items():
+            if query.shape[0] < patch.shape[0] or query.shape[1] < patch.shape[1]:
+                return None
+            result = cv2.matchTemplate(query, patch, cv2.TM_CCOEFF_NORMED)
+            scores[card_type] = float(np.nan_to_num(result.max(), nan=0.0))
+        ranked = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+        if ranked[0][1] < cn.COMMAND_TYPE_THRESHOLD:
+            return None
+        if ranked[0][1] - ranked[1][1] < cn.COMMAND_TYPE_MIN_MARGIN:
+            return None
+        return ranked[0][0]
+
     @staticmethod
     def _command_affinity(image: np.ndarray, box: tuple[int, int, int, int]) -> str | None:
         _x1, y1, x2, _y2 = box
@@ -475,18 +506,8 @@ class IdentityMatcher:
             if len(support_slots) == 1 and (servant_id is None or servant_id == support_slots[0][0]):
                 servant_id, fallback_slot = support_slots[0]
                 support = True
-        type_top, type_bottom = cn.COMMAND_TYPE_Y_OFFSETS
-        hsv = cv2.cvtColor(image[y1 + type_top:y1 + type_bottom, x1:x2], cv2.COLOR_BGR2HSV)
-        hue, saturation, value = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-        colored = ((saturation > cn.COMMAND_TYPE_MIN_SATURATION)
-                   & (value > cn.COMMAND_TYPE_MIN_VALUE))
-        counts = {
-            card_type: sum(int((colored & (hue >= low) & (hue < high)).sum())
-                           for low, high in ranges)
-            for card_type, ranges in cn.COMMAND_CARD_HUES.items()
-        }
-        card_type = max(counts, key=counts.get)
-        if counts[card_type] < cn.COMMAND_TYPE_MIN_PIXELS:
+        card_type = self._command_type(gray, box)
+        if card_type is None:
             return None
 
         slot = (-1 if servant_id is None else
@@ -570,6 +591,61 @@ class IdentityMatcher:
         if len(ranked) > 1 and ranked[0][1] - ranked[1][1] < margin:
             return None
         return ranked[0][0]
+
+    def _load_battle_skill_templates(self) -> dict[int, tuple[np.ndarray, ...]]:
+        if self._battle_skill_templates is not None:
+            return self._battle_skill_templates
+        self._battle_skill_templates = {}
+        index_path = self._root / 'assets/atlas/index.json'
+        if not index_path.exists():
+            return self._battle_skill_templates
+        index = json.loads(index_path.read_text(encoding='utf-8'))
+        servants = {servant['id']: servant for servant in index.get('servants', [])}
+        for slot, servant_id in self._formation_servants.items():
+            servant = servants.get(servant_id)
+            if servant is None:
+                continue
+            icons = []
+            seen = set()
+            for skill in servant.get('skills', []):
+                icon = skill.get('icon', '')
+                if not icon or icon in seen:
+                    continue
+                seen.add(icon)
+                relative = icon.removeprefix('/data/CN/')
+                patch = self._read(self._root / relative)
+                if patch is not None:
+                    icons.append(cv2.resize(patch, (cn.BATTLE_SKILL_TEMPLATE_SIZE,) * 2,
+                                            interpolation=cv2.INTER_AREA))
+            if len(icons) == 3:
+                self._battle_skill_templates[slot] = tuple(icons)
+        return self._battle_skill_templates
+
+    def battle_skill_slots(self, image: np.ndarray) -> Field:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        templates = self._load_battle_skill_templates()
+        slots = [-1, -1, -1]
+        for position in range(3):
+            base_x = cn.SLOT_PROBES[f'servant_slot_{position + 1}'].box[0]
+            top, bottom = cn.BATTLE_SKILL_QUERY_Y
+            ranked = []
+            for slot, patches in templates.items():
+                scores = []
+                for patch, offset in zip(patches, cn.SKILL_ICON_OFFSETS):
+                    query = gray[top:bottom, base_x + offset:base_x + offset + 61]
+                    if query.shape[0] < patch.shape[0] or query.shape[1] < patch.shape[1]:
+                        break
+                    result = cv2.matchTemplate(query, patch, cv2.TM_CCOEFF_NORMED)
+                    scores.append(float(np.nan_to_num(result.max(), nan=0.0)))
+                if len(scores) == 3:
+                    ranked.append((slot, min(scores)))
+            ranked.sort(key=lambda item: item[1], reverse=True)
+            if (ranked and ranked[0][1] >= cn.BATTLE_SKILL_MIN_SCORE
+                    and (len(ranked) == 1
+                         or ranked[0][1] - ranked[1][1] >= cn.BATTLE_SKILL_MIN_MARGIN)):
+                slots[position] = ranked[0][0]
+        return (Field(FieldStatus.CONFIRMED, tuple(slots)) if any(slot >= 0 for slot in slots)
+                else Field(FieldStatus.UNCERTAIN))
 
     def battle(self, image: np.ndarray) -> Field:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
