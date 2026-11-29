@@ -12,6 +12,7 @@ import { resourcePaths } from './resource-paths.mjs';
 import { loadRemoteUnavailable, metadataSource } from './resource-utils.mjs';
 import { servantSkillTarget } from './skill-target.mjs';
 import { buildSecondarySelection, secondarySelectionAssetJobs } from './secondary-selection.mjs';
+import { plannedFrontlineEffects } from './planned-frontline-effects.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const paths = resourcePaths(root);
@@ -109,50 +110,6 @@ function skillSecondarySelection(skill, noblePhantasms) {
     options,
     followUpTarget: servantSkillTarget(skill) === 'ally' ? 'ally' : null,
   };
-}
-
-function plannedFrontlineEffects(item) {
-  const targets = {
-    self: 'self',
-    ptOne: 'ally',
-    ptSelfAnotherFirst: 'firstOtherAlly',
-    ptOther: 'otherAllies',
-    ptAll: 'allAllies',
-  };
-  const delayedRetreatBuffs = new Set([232, 948, 3631, 3686]);
-  const delayedMoveBuffs = new Set([5447]);
-  const effects = [];
-  for (const fn of item.functions ?? []) {
-    const sval = fn.svals?.[0] ?? {};
-    const target = targets[fn.funcTargetType];
-    if (!target) continue;
-    const conditional = Boolean(
-      fn.functvals?.length || fn.funcquestTvals?.length
-      || Object.keys(fn.script ?? {}).some((key) => key !== 'funcIndividuality')
-      || Object.keys(sval).some((key) => key.startsWith('Check') || key === 'ActSelectIndex'),
-    );
-    const common = { target, rate: sval.Rate ?? 1000, ...(conditional ? { conditional: true } : {}) };
-    if (fn.funcType === 'forceInstantDeath') {
-      effects.push({ ...common, kind: 'retreat', timing: 'immediate' });
-    }
-    if (fn.funcType === 'moveToLastSubmember' && target === 'self') {
-      effects.push({ ...common, kind: 'moveToBack', timing: 'immediate' });
-    }
-    for (const buff of fn.buffs ?? []) {
-      if (buff.type === 'guts') {
-        effects.push({ ...common, kind: 'guts', timing: 'immediate', turns: sval.Turn ?? 1, count: sval.Count ?? 1 });
-      }
-      if (buff.type !== 'delayFunction') continue;
-      const delay = sval.Turn ?? 1;
-      if (delayedRetreatBuffs.has(buff.id)) {
-        effects.push({ ...common, kind: 'retreat', timing: 'endTurn', turns: delay });
-      }
-      if (delayedMoveBuffs.has(buff.id) && target === 'self') {
-        effects.push({ ...common, kind: 'moveToBack', timing: 'endTurn', turns: delay });
-      }
-    }
-  }
-  return effects.length ? effects : undefined;
 }
 
 const index = raw.map((servant) => {

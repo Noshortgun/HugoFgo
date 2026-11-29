@@ -5,7 +5,7 @@ import AppIcon from './AppIcon.vue';
 import OrderChangeDialog from './OrderChangeDialog.vue';
 import { skillIcons, spellIcons } from '../data';
 import { servantLabel } from '../servantLabel';
-import { PlannedFrontline } from '../plannedFrontline';
+import { projectPlannedFrontline } from '../plannedFrontline';
 
 const props = defineProps<{ members: Servant[]; mystic: MysticCode; savedState: string | null; importWarnings?: string[]; strategyDirty?: boolean; saving?: boolean }>();
 const warningsVisible = ref(true);
@@ -43,38 +43,14 @@ const nextId = ref(1);
 const slotKey = computed(() => `${wave.value}-${turn.value}`);
 const actions = computed(() => actionsBySlot.value[slotKey.value] || []);
 const target = computed({ get: () => targetByWave.value[wave.value] ?? (enemyCount.value === 6 ? 6 : 3), set: (value: number) => { targetByWave.value[wave.value] = value; } });
-const plannedFrontline = computed(() => {
-  const plan = new PlannedFrontline([0, 1, 2], [3, 4, 5]);
-  const memberSlot = (id?: string) => props.members.findIndex((member) => member.memberInstanceId === id);
-  Array.from({ length: waveCount.value }, (_, waveIndex) => (
-    Array.from({ length: turnCountByWave.value[waveIndex + 1] ?? 1 }, (_, turnIndex) => ({
-      waveNumber: waveIndex + 1,
-      turnNumber: turnIndex + 1,
-    }))
-  )).flat()
-    .map(({ waveNumber, turnNumber }) => ({ key: `${waveNumber}-${turnNumber}`, waveNumber, turnNumber }))
-    .sort((left, right) => left.waveNumber - right.waveNumber || left.turnNumber - right.turnNumber)
-    .forEach(({ key, waveNumber, turnNumber }) => {
-      if (waveNumber > wave.value || (waveNumber === wave.value && turnNumber > turn.value)) return;
-      const list = [...(actionsBySlot.value[key] || [])].sort((left, right) => left.id - right.id);
-      list.forEach((action) => {
-        if (action.kind === 'orderChange') {
-          plan.orderChange(memberSlot(action.swapOutMemberInstanceId), memberSlot(action.swapInMemberInstanceId));
-          return;
-        }
-        if (action.kind !== 'skill' && action.kind !== 'attack') return;
-        const slot = memberSlot(action.memberInstanceId);
-        const member = props.members[slot];
-        if (slot < 0 || !member) return;
-        const effects = action.kind === 'skill'
-          ? member.skills[action.skill ?? -1]?.plannedEffects
-          : member.noblePhantasm?.plannedEffects;
-        plan.applyEffects(slot, effects, memberSlot(action.playerTarget));
-      });
-      if (waveNumber < wave.value || (waveNumber === wave.value && turnNumber < turn.value)) plan.endTurn();
-    });
-  return plan;
-});
+const plannedFrontline = computed(() => projectPlannedFrontline(
+  props.members,
+  actionsBySlot.value,
+  turnCountByWave.value,
+  wave.value,
+  turn.value,
+  waveCount.value,
+));
 const frontlineSlots = computed<Servant[]>(() => [0, 1, 2]
   .map((position) => plannedFrontline.value.slotAt(position))
   .map((slot) => props.members[slot ?? -1])
