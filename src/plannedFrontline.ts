@@ -1,4 +1,4 @@
-import type { PlanAction, Servant } from './types';
+import type { PlanSnapshot, Servant } from './types';
 
 export type PlannedFrontlineSlot = number | null;
 export type PlannedEffectTarget = 'self' | 'ally' | 'firstOtherAlly' | 'otherAllies' | 'allAllies';
@@ -82,7 +82,11 @@ export class PlannedFrontline {
       }
       targets.forEach((slot) => {
         if (effect.kind === 'guts' && effect.timing === 'immediate') {
-          this.gutsBySlot.set(slot, { turns: effect.turns ?? 1, count: effect.count ?? 1, conditional: effect.conditional });
+          this.gutsBySlot.set(slot, {
+            turns: effect.turns ?? 1,
+            count: effect.count ?? 1,
+            conditional: effect.conditional || (effect.rate ?? 1000) < 1000,
+          });
         }
         if (effect.kind === 'moveToBack' && effect.timing === 'endTurn') this.pendingEffects.push({ slot, effect });
         if (effect.kind !== 'retreat') return;
@@ -135,12 +139,11 @@ export class PlannedFrontline {
 
 export function projectPlannedFrontline(
   members: Servant[],
-  actionsBySlot: Record<string, PlanAction[]>,
-  turnCountByWave: Record<number, number>,
-  wave: number,
-  turn: number,
-  waveCount: number,
+  planState: Pick<PlanSnapshot, 'actionsBySlot' | 'turnCountByWave'> & { waveCount: number },
+  position: { wave: number; turn: number },
 ): PlannedFrontline {
+  const { actionsBySlot, turnCountByWave, waveCount } = planState;
+  const { wave, turn } = position;
   const plan = new PlannedFrontline([0, 1, 2], [3, 4, 5]);
   const memberSlot = (id?: string) => members.findIndex((member) => member.memberInstanceId === id);
   for (let waveNumber = 1; waveNumber <= wave && waveNumber <= waveCount; waveNumber++) {

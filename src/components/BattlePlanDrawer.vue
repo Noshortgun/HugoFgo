@@ -45,11 +45,12 @@ const actions = computed(() => actionsBySlot.value[slotKey.value] || []);
 const target = computed({ get: () => targetByWave.value[wave.value] ?? (enemyCount.value === 6 ? 6 : 3), set: (value: number) => { targetByWave.value[wave.value] = value; } });
 const plannedFrontline = computed(() => projectPlannedFrontline(
   props.members,
-  actionsBySlot.value,
-  turnCountByWave.value,
-  wave.value,
-  turn.value,
-  waveCount.value,
+  {
+    actionsBySlot: actionsBySlot.value,
+    turnCountByWave: turnCountByWave.value,
+    waveCount: waveCount.value,
+  },
+  { wave: wave.value, turn: turn.value },
 ));
 const frontlineSlots = computed<Servant[]>(() => [0, 1, 2]
   .map((position) => plannedFrontline.value.slotAt(position))

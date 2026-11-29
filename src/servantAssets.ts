@@ -65,8 +65,11 @@ export function assembleServantAssets(
   const svtId = base.svtId ?? asset?.id;
   const assetSkills = activeSkillsForLimitCount(asset?.skills ?? [], limitCount, svtId);
   const ascension = asset?.ascensionAssets?.[limitCount];
-  const noblePhantasm = asset?.noblePhantasms?.find((np) => np.id === options.npId)
-    ?? activeNoblePhantasmForLimitCount(asset?.noblePhantasms ?? [], limitCount, svtId);
+  const noblePhantasms = asset?.noblePhantasms ?? [];
+  const previousNoblePhantasm = activeNoblePhantasmForLimitCount(noblePhantasms, base.limitCount ?? limitCount, svtId);
+  const selectedNpId = options.npId ?? (base.npId === previousNoblePhantasm?.id ? undefined : base.npId);
+  const noblePhantasm = noblePhantasms.find((np) => np.id === selectedNpId)
+    ?? activeNoblePhantasmForLimitCount(noblePhantasms, limitCount, svtId);
   const completedSkills: SkillDefinition[] = assetSkills.map((skill, index) => {
     const previous = base.skills[index] ?? standardSkills()[index];
     return {
@@ -96,9 +99,9 @@ export function assembleServantAssets(
   };
 }
 
-export function servantChoicesFromAtlas(assets: AtlasServant[], fallback: Servant[] = team): Servant[] {
+export function servantChoicesFromAtlas(assets: AtlasServant[]): Servant[] {
   if (!assets.length) {
-    return fallback.map((member) => ({ ...member, image: '', art: '', ceImage: '', placeholder: true }));
+    return team.map((member) => ({ ...member, image: '', art: '', ceImage: '', placeholder: true }));
   }
   return assets
     .filter((servant) => (servant.type === 'normal' || servant.type === 'heroine') && servant.collectionNo > 0)

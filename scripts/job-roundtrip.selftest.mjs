@@ -532,31 +532,22 @@ const projectedHabetAction = {
 };
 const projectedCurrent = jobModule.projectPlannedFrontline(
   projectedMembers,
-  { '1-1': [projectedHabetAction] },
-  { 1: 2 },
-  1,
-  1,
-  1,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 1 },
 );
 assert.deepEqual([0, 1, 2].map((position) => projectedCurrent.slotAt(position)), [0, 1, 2],
   '操作序列当前回合必须保留哈贝特洛特与技能目标');
 const projectedNext = jobModule.projectPlannedFrontline(
   projectedMembers,
-  { '1-1': [projectedHabetAction] },
-  { 1: 2 },
-  1,
-  2,
-  1,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
 );
 assert.deepEqual([0, 1, 2].map((position) => projectedNext.slotAt(position)), [3, 1, 2],
   '操作序列下一回合必须显示补位从者');
 const projectedDeleted = jobModule.projectPlannedFrontline(
   projectedMembers,
-  { '1-1': [] },
-  { 1: 2 },
-  1,
-  2,
-  1,
+  { actionsBySlot: { '1-1': [] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
 );
 assert.deepEqual([0, 1, 2].map((position) => projectedDeleted.slotAt(position)), [0, 1, 2],
   '删除退场动作后必须从初始编队纯重算，不能残留旧补位');
@@ -577,11 +568,8 @@ assert.ok(partiallyLoadedHabet.skills.every((skill) => skill.plannedEffects === 
 const unavailableMembers = projectedMembers.map((member, slot) => slot === 0 ? { ...unavailableHabet, memberInstanceId: 'projected-0' } : member);
 const unavailableProjection = jobModule.projectPlannedFrontline(
   unavailableMembers,
-  { '1-1': [projectedHabetAction] },
-  { 1: 2 },
-  1,
-  2,
-  1,
+  { actionsBySlot: { '1-1': [projectedHabetAction] }, turnCountByWave: { 1: 2 }, waveCount: 1 },
+  { wave: 1, turn: 2 },
 );
 assert.deepEqual([0, 1, 2].map((position) => unavailableProjection.slotAt(position)), [0, 1, 2],
   '图库不完整时不得按旧效果猜测退场');
@@ -700,6 +688,48 @@ assert.deepEqual(reloadedArash.skills.map((skill) => skill.plannedEffects), manu
   '资源刷新后技能计划效果必须与手动选择一致');
 assert.deepEqual(reloadedArash.noblePhantasm, manualArash.noblePhantasm,
   '资源刷新后当前宝具必须与手动选择一致');
+const nonDefaultNpJob = structuredClone(job);
+nonDefaultNpJob.formation = [{
+  slot: 0,
+  name: arashAsset.name,
+  role: arashAsset.classLabel,
+  svtId: arashAsset.id,
+  limitCount: 4,
+  npId: 201301,
+}];
+let nonDefaultNpImportId = 1;
+const nonDefaultNpImported = jobModule.applyFormation(
+  nonDefaultNpJob,
+  [],
+  [],
+  () => `non-default-np-${nonDefaultNpImportId++}`,
+  (name, role) => plannedFrontlineAtlas.servants.find((servant) => servant.name === name && servant.classLabel === role),
+).members[0];
+assert.equal(nonDefaultNpImported.npId, 201301, '作业导入必须装配明确选择的非默认宝具');
+const nonDefaultNpReloaded = jobModule.assembleServantAssets(nonDefaultNpImported, arashAsset, 4);
+assert.equal(nonDefaultNpReloaded.npId, 201301, '资源刷新不得把导入的非默认宝具静默改成最高优先级版本');
+assert.equal(nonDefaultNpReloaded.noblePhantasm.id, 201301, '资源刷新必须保留非默认宝具定义');
+const nonDefaultNpAscended = jobModule.assembleServantAssets(nonDefaultNpImported, arashAsset, 3);
+assert.equal(nonDefaultNpAscended.npId, 201301, '再临切换不得把导入的非默认宝具静默改成最高优先级版本');
+assert.equal(nonDefaultNpAscended.noblePhantasm.id, 201301, '再临切换必须保留非默认宝具定义');
+const ascensionDependentAsset = {
+  id: 800100,
+  name: '再临宝具切换测试从者',
+  classLabel: 'Lancer',
+  type: 'normal',
+  collectionNo: 9999,
+  skills: [],
+  noblePhantasms: [
+    { id: 800104, priority: 1 },
+    { id: 800106, priority: 2 },
+    { id: 800197, priority: 3 },
+  ],
+};
+const ascensionDependentChoice = jobModule.servantChoicesFromAtlas([ascensionDependentAsset])[0];
+assert.equal(ascensionDependentChoice.npId, 800197, '手动选择必须装配第四再临的当前宝具');
+const ascensionDependentThird = jobModule.assembleServantAssets(ascensionDependentChoice, ascensionDependentAsset, 3);
+assert.equal(ascensionDependentThird.npId, 800106, '未显式选择非默认宝具时再临切换必须更新再临相关当前宝具');
+assert.equal(ascensionDependentThird.noblePhantasm.id, 800106, '再临相关当前宝具定义必须随有效再临阶段更新');
 const atlasImportJob = structuredClone(job);
 atlasImportJob.formation = plannedFrontlineAtlas.servants.slice(0, 6).map((servant, slot) => ({
   slot,
@@ -938,6 +968,17 @@ conditionalGuts.endTurn();
 assert.equal(conditionalGuts.slotAt(0), 0, '目标可能带有条件毅力时不得擅自推演退场');
 assert.ok(conditionalGuts.diagnostics.some((diagnostic) => diagnostic.includes('毅力') && diagnostic.includes('人工核对')),
   '条件毅力阻止退场时必须给出人工核对诊断');
+
+const probabilisticGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
+probabilisticGuts.applyEffects(0, [
+  { kind: 'guts', target: 'self', timing: 'immediate', turns: 1, count: 1, rate: 500 },
+  { kind: 'retreat', target: 'self', timing: 'immediate', rate: 5000 },
+]);
+probabilisticGuts.endTurn();
+assert.equal(probabilisticGuts.slotAt(0), 0, '概率毅力仍必须按可能触发保留目标，不得擅自推演退场');
+assert.deepEqual(probabilisticGuts.reserveSlots, [3, 4, 5], '概率毅力阻止退场时不得消费候补');
+assert.ok(probabilisticGuts.diagnostics.some((diagnostic) => diagnostic.includes('毅力') && diagnostic.includes('人工核对')),
+  '概率毅力阻止退场时必须给出人工核对诊断');
 
 const unlimitedGuts = new jobModule.PlannedFrontline([0, 1, 2], [3, 4, 5]);
 unlimitedGuts.applyEffects(0, [
