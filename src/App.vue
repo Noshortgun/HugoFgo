@@ -638,8 +638,7 @@ async function importFromLink() {
   try {
     const id = parseChaldeaRef(importSource.value);
     const [catalog, team] = await Promise.all([loadChaldeaCatalog(), fetchChaldeaTeam(id)]);
-    const hasSecondary = Boolean(team.data.delegate?.skillActSelectSelections?.length || team.data.delegate?.tdTypeChanges?.length);
-    const secondaryCatalog = hasSecondary ? await loadSecondaryCatalog() : {};
+    const secondaryCatalog = await loadSecondaryCatalog();
     loadJob(convertChaldeaTeam(team, catalog, equipsById.value, secondaryCatalog));
   } catch (error) {
     jobMessage.value = error instanceof Error ? error.message : '读取作业失败';

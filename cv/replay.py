@@ -264,6 +264,17 @@ def run_core_scenario(observations, times, plan, *, options=None):
     return run_scenario(observations, times, plan, options=options)
 
 
+def check_chaldea_auto_fill():
+    job_path = ROOT / 'jobs/哈贝特洛特、谜之代行者C.I.E.L、光之高扬斯卡娅.json'
+    completed = subprocess.run(
+        ['node', 'scripts/job-roundtrip.selftest.mjs'], cwd=ROOT,
+        capture_output=True, text=True, encoding='utf-8', timeout=30)
+    actual = (completed.stdout or completed.stderr).strip().splitlines()
+    detail = actual[-1] if actual else f'exit={completed.returncode}'
+    add_report('import:chaldea-planned-auto-fill', job_path, '作业转换回归通过', detail,
+               'observe', '74406、通用自我/他人退场、毅力、连续补位与特殊换位', completed.returncode == 0)
+
+
 def check_executor_core():
     from executor.core import RunOptions, run
     from executor.domain import AttackCardPlan, AttackPlan, ExecutionPlan, FormationSlotPlan, TurnPlan, WavePlan
@@ -2873,6 +2884,7 @@ def run(output: Path, name_filter: str | None = None):
     check_classifications()
     check_perception()
     check_perception_identities()
+    check_chaldea_auto_fill()
     check_executor_core()
     check_manual_key_frames()
     check_command_card_batch()

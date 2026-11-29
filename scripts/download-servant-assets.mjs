@@ -111,6 +111,50 @@ function skillSecondarySelection(skill, noblePhantasms) {
   };
 }
 
+function plannedFrontlineEffects(item) {
+  const targets = {
+    self: 'self',
+    ptOne: 'ally',
+    ptSelfAnotherFirst: 'firstOtherAlly',
+    ptOther: 'otherAllies',
+    ptAll: 'allAllies',
+  };
+  const delayedRetreatBuffs = new Set([232, 948, 3631, 3686]);
+  const delayedMoveBuffs = new Set([5447]);
+  const effects = [];
+  for (const fn of item.functions ?? []) {
+    const sval = fn.svals?.[0] ?? {};
+    const target = targets[fn.funcTargetType];
+    if (!target) continue;
+    const conditional = Boolean(
+      fn.functvals?.length || fn.funcquestTvals?.length
+      || Object.keys(fn.script ?? {}).some((key) => key !== 'funcIndividuality')
+      || Object.keys(sval).some((key) => key.startsWith('Check') || key === 'ActSelectIndex'),
+    );
+    const common = { target, rate: sval.Rate ?? 1000, ...(conditional ? { conditional: true } : {}) };
+    if (fn.funcType === 'forceInstantDeath') {
+      effects.push({ ...common, kind: 'retreat', timing: 'immediate' });
+    }
+    if (fn.funcType === 'moveToLastSubmember' && target === 'self') {
+      effects.push({ ...common, kind: 'moveToBack', timing: 'immediate' });
+    }
+    for (const buff of fn.buffs ?? []) {
+      if (buff.type === 'guts') {
+        effects.push({ ...common, kind: 'guts', timing: 'immediate', turns: sval.Turn ?? 1, count: sval.Count ?? 1 });
+      }
+      if (buff.type !== 'delayFunction') continue;
+      const delay = sval.Turn ?? 1;
+      if (delayedRetreatBuffs.has(buff.id)) {
+        effects.push({ ...common, kind: 'retreat', timing: 'endTurn', turns: delay });
+      }
+      if (delayedMoveBuffs.has(buff.id) && target === 'self') {
+        effects.push({ ...common, kind: 'moveToBack', timing: 'endTurn', turns: delay });
+      }
+    }
+  }
+  return effects.length ? effects : undefined;
+}
+
 const index = raw.map((servant) => {
   const info = slim[servant.id];
   if (!info) return null;
@@ -141,7 +185,7 @@ const index = raw.map((servant) => {
     ...(ascensionAssets ? { ascensionAssets } : {}),
     face: faceUrl && fs.existsSync(path.join(outRoot, 'faces', `${servant.id}.png`)) ? faceFile : null,
     card: cardUrl && fs.existsSync(path.join(outRoot, 'cards', `${servant.id}.png`)) ? cardFile : null,
-    noblePhantasms: (servant.noblePhantasms ?? []).map((np) => ({ id: np.id, name: np.name, card: np.card, priority: np.priority, condLimitCount: np.condLimitCount })),
+    noblePhantasms: (servant.noblePhantasms ?? []).map((np) => ({ id: np.id, name: np.name, card: np.card, priority: np.priority, condLimitCount: np.condLimitCount, plannedEffects: plannedFrontlineEffects(np) })),
     skills: (servant.skills ?? []).map((skill) => ({
       id: skill.id,
       num: skill.num,
@@ -149,6 +193,7 @@ const index = raw.map((servant) => {
       icon: skill.icon ? paths.webPath(`assets/atlas/skills/${path.basename(new URL(skill.icon).pathname)}`) : null,
       target: servantSkillTarget(skill),
       secondarySelection: skillSecondarySelection(skill, servant.noblePhantasms),
+      plannedEffects: plannedFrontlineEffects(skill),
       condLimitCount: skill.condLimitCount,
       condQuestId: skill.condQuestId,
       condQuestPhase: skill.condQuestPhase,

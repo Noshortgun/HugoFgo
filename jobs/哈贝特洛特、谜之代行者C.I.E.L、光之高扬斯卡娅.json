@@ -1,0 +1,590 @@
+{
+  "version": 1,
+  "name": "哈贝特洛特、谜之代行者C.I.E.L、光之高扬斯卡娅",
+  "mysticId": "atlas-40",
+  "enemyCount": 3,
+  "formation": [
+    {
+      "slot": 0,
+      "svtId": 404200,
+      "limitCount": 4,
+      "npId": 404201,
+      "name": "哈贝特洛特",
+      "role": "Rider"
+    },
+    {
+      "slot": 1,
+      "svtId": 2300900,
+      "limitCount": 4,
+      "npId": 2300901,
+      "name": "谜之代行者C.I.E.L",
+      "role": "Moon Cancer",
+      "ceId": 9403990
+    },
+    {
+      "slot": 2,
+      "svtId": 604200,
+      "limitCount": 4,
+      "npId": 604201,
+      "name": "光之高扬斯卡娅",
+      "role": "Assassin"
+    },
+    {
+      "slot": 3,
+      "svtId": 500800,
+      "limitCount": 4,
+      "npId": 500801,
+      "name": "梅林",
+      "role": "Caster",
+      "support": true,
+      "supportRequired": true
+    },
+    {
+      "slot": 4,
+      "name": "",
+      "role": ""
+    },
+    {
+      "slot": 5,
+      "name": "",
+      "role": ""
+    }
+  ],
+  "strategy": {
+    "allowNp": true,
+    "servantOrder": [
+      "哈贝特洛特",
+      "谜之代行者C.I.E.L",
+      "光之高扬斯卡娅"
+    ],
+    "servantOrderSlots": [
+      0,
+      1,
+      2
+    ],
+    "cards": "buster",
+    "colorPriority": [
+      "buster",
+      "arts",
+      "quick"
+    ],
+    "strategyOrder": [
+      "servant",
+      "cards",
+      "affinity",
+      "crit"
+    ]
+  },
+  "waves": [
+    {
+      "turnCount": 1,
+      "target": 1,
+      "turns": [
+        {
+          "actions": [
+            {
+              "kind": "skill",
+              "title": "哈贝特洛特 · 速缝的纺线 B",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00403",
+              "skill": 1,
+              "memberSlot": 0,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "哈贝特洛特 · 新娘的守护者 EX",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00700",
+              "skill": 2,
+              "memberSlot": 0,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "attack",
+              "title": "哈贝特洛特 · 为你纺织的时光之轮",
+              "detail": "宝具释放卡序：1",
+              "icon": "skill_00400",
+              "memberSlot": 0
+            }
+          ],
+          "npPositions": {
+            "0": 1
+          }
+        }
+      ]
+    },
+    {
+      "turnCount": 1,
+      "target": 1,
+      "turns": [
+        {
+          "actions": [
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 人类魔力工厂 A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00400",
+              "skill": 0,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 相位滑剑 B+",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00403",
+              "skill": 1,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 原理血戒 B",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00700",
+              "skill": 2,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "梅林 · 梦幻魅力 A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00400",
+              "skill": 0,
+              "memberSlot": 3,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "梅林 · 幻术 A+",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00403",
+              "skill": 1,
+              "memberSlot": 3,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "光之高扬斯卡娅 · 兔子革新者 A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00400",
+              "skill": 0,
+              "memberSlot": 2,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "光之高扬斯卡娅 · 杀戮技巧（人） A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00403",
+              "skill": 1,
+              "memberSlot": 2,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "光之高扬斯卡娅 · NFF特别服务 A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00700",
+              "skill": 2,
+              "memberSlot": 2,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "attack",
+              "title": "谜之代行者C.I.E.L · 第七圣典·断罪死",
+              "detail": "宝具释放卡序：1",
+              "icon": "skill_00400",
+              "memberSlot": 1
+            }
+          ],
+          "attack": {
+            "mode": "prefer",
+            "cards": [
+              {
+                "slot": 1,
+                "type": "buster",
+                "deckIndex": 4
+              },
+              {
+                "slot": 1,
+                "type": "buster",
+                "deckIndex": 3
+              }
+            ]
+          },
+          "npPositions": {
+            "1": 1
+          }
+        }
+      ]
+    },
+    {
+      "turnCount": 2,
+      "target": 2,
+      "turns": [
+        {
+          "actions": [
+            {
+              "kind": "master",
+              "title": "御主礼装 · 技能 3",
+              "detail": "御主礼装技能",
+              "icon": "skill_00400",
+              "skill": 2
+            },
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 人类魔力工厂 A",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00400",
+              "skill": 0,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 相位滑剑 B+",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00403",
+              "skill": 1,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "谜之代行者C.I.E.L · 原理血戒 B",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00700",
+              "skill": 2,
+              "memberSlot": 1,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "skill",
+              "title": "梅林 · 英雄塑造 EX",
+              "detail": "目标：谜之代行者C.I.E.L",
+              "icon": "skill_00700",
+              "skill": 2,
+              "memberSlot": 3,
+              "playerTargetSlot": 1
+            },
+            {
+              "kind": "attack",
+              "title": "谜之代行者C.I.E.L · 第七圣典·断罪死",
+              "detail": "宝具释放卡序：1",
+              "icon": "skill_00400",
+              "memberSlot": 1
+            }
+          ],
+          "attack": {
+            "mode": "prefer",
+            "cards": [
+              {
+                "slot": 1,
+                "type": "buster",
+                "deckIndex": 4
+              },
+              {
+                "slot": 1,
+                "type": "buster",
+                "deckIndex": 3
+              }
+            ]
+          },
+          "npPositions": {
+            "1": 1
+          }
+        },
+        {
+          "actions": [
+            {
+              "kind": "attack",
+              "title": "谜之代行者C.I.E.L · 第七圣典·断罪死",
+              "detail": "宝具释放卡序：1",
+              "icon": "skill_00400",
+              "memberSlot": 1
+            }
+          ],
+          "npPositions": {
+            "1": 1
+          }
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "source": "chaldea",
+    "teamId": 74406,
+    "questId": 94090701,
+    "note": "测试用途：原始记录仅作对照，HugoFgo 运行时不读取",
+    "actions": [
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 1,
+        "svt": 0,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "svt": 0,
+        "type": "skill"
+      },
+      {
+        "attacks": [
+          {
+            "card": -1,
+            "cardType": "arts",
+            "critical": false,
+            "isTD": true,
+            "svt": 0
+          }
+        ],
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "type": "attack"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 0,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 1,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 0,
+        "svt": 0,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 1,
+        "svt": 0,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 0,
+        "svt": 2,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 1,
+        "svt": 2,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "svt": 2,
+        "type": "skill"
+      },
+      {
+        "attacks": [
+          {
+            "card": -1,
+            "cardType": "buster",
+            "critical": false,
+            "isTD": true,
+            "svt": 1
+          },
+          {
+            "card": 4,
+            "cardType": "buster",
+            "critical": true,
+            "isTD": false,
+            "svt": 1
+          },
+          {
+            "card": 3,
+            "cardType": "buster",
+            "critical": true,
+            "isTD": false,
+            "svt": 1
+          }
+        ],
+        "options": {
+          "enemyTarget": 0,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "type": "attack"
+      },
+      {
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 0,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 1,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "svt": 1,
+        "type": "skill"
+      },
+      {
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "skill": 2,
+        "svt": 0,
+        "type": "skill"
+      },
+      {
+        "attacks": [
+          {
+            "card": -1,
+            "cardType": "buster",
+            "critical": false,
+            "isTD": true,
+            "svt": 1
+          },
+          {
+            "card": 4,
+            "cardType": "buster",
+            "critical": true,
+            "isTD": false,
+            "svt": 1
+          },
+          {
+            "card": 3,
+            "cardType": "buster",
+            "critical": true,
+            "isTD": false,
+            "svt": 1
+          }
+        ],
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "type": "attack"
+      },
+      {
+        "attacks": [
+          {
+            "card": -1,
+            "cardType": "buster",
+            "critical": false,
+            "isTD": true,
+            "svt": 1
+          }
+        ],
+        "options": {
+          "enemyTarget": 1,
+          "playerTarget": 1,
+          "random": 900,
+          "threshold": 1000
+        },
+        "type": "attack"
+      }
+    ],
+    "delegate": {}
+  }
+}

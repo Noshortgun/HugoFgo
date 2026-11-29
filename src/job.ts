@@ -511,7 +511,7 @@ export function applyFormation(
       if (known) {
         members[entry.slot] = {
           ...known,
-          skills: known.skills.map((skill, index) => ({ ...skill, iconUrl: assetSkills[index]?.icon ?? skill.iconUrl, target: assetSkills[index]?.target ?? skill.target, name: assetSkills[index]?.name, secondarySelection: assetSkills[index]?.secondarySelection ?? skill.secondarySelection })),
+          skills: known.skills.map((skill, index) => ({ ...skill, iconUrl: assetSkills[index]?.icon ?? skill.iconUrl, target: assetSkills[index]?.target ?? skill.target, name: assetSkills[index]?.name, secondarySelection: assetSkills[index]?.secondarySelection ?? skill.secondarySelection, plannedEffects: assetSkills[index]?.plannedEffects })),
           image: ascension?.face ?? asset?.face ?? known.image,
           art: ascension?.card ?? asset?.card ?? known.art,
           memberInstanceId: nextInstanceId(),
@@ -531,6 +531,7 @@ export function applyFormation(
               target: skill.target ?? 'allAllies',
               name: skill.name,
               secondarySelection: skill.secondarySelection,
+              plannedEffects: skill.plannedEffects,
             }))
           : standardSkills();
         members[entry.slot] = {
